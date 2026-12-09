@@ -1,0 +1,916 @@
+{
+  "dateKey": "2026-12-04",
+  "generatedDate": "2026-12-04",
+  "generatedAt": "2026-12-04T08:30:00.000Z",
+  "updatedAt": "2026-12-08T16:53:09.858Z",
+  "fileName": "2026-12-04.json",
+  "folderPath": "/previously_generated_data/2026-12-04.json",
+  "cefrLevel": "B2",
+  "isImported": true,
+  "isHiddenFromCalendar": false,
+  "isReviseDay": false,
+  "reviseMode": null,
+  "reviseRecord": null,
+  "domainInterests": {
+    "academy": [
+      "IELTS Academic Task 2 Synthesis",
+      "AI Governance & Ethics",
+      "Macroeconomic Policy",
+      "Empirical Scientific Inquiry"
+    ],
+    "news": [
+      "Artificial Intelligence",
+      "Mathematics",
+      "Geopolitics",
+      "Finance & Economics"
+    ],
+    "research": [
+      "AI Agent Sandbox Containment & Scheming",
+      "Automated Theorem Proving & Combinatorics",
+      "Test-Time Compute Scaling"
+    ],
+    "books": [
+      "Antifragility & Tail-Risk Survival",
+      "Permissionless Leverage & Wealth Creation",
+      "Cognitive Biases & Quantitative Decision Theory"
+    ],
+    "customNote": "Focus on B2 to C2 academic transition, practical survival/wealth mental models, and frontier AI/Math."
+  },
+  "activeData": {
+    "vocabCount": 5,
+    "grammarCount": 5,
+    "exercisesCount": 10,
+    "vocab": [
+      {
+        "word": "Exacerbate",
+        "partOfSpeech": "Verb",
+        "bengaliMeaning": "আরও খারাপ বা তীব্র করা",
+        "cefrTag": "C1",
+        "definition": "To make a problem, bad situation, or negative feeling worse.",
+        "collocations": [
+          "exacerbate inequality",
+          "exacerbate tensions",
+          "exacerbate inflation"
+        ],
+        "synonyms": [
+          "aggravate",
+          "intensify",
+          "compound",
+          "worsen"
+        ],
+        "examples": [
+          "Unchecked supply bottlenecks can exacerbate inflationary pressures across emerging economies.",
+          "Restrictive zoning laws often exacerbate urban housing shortages rather than resolving them."
+        ]
+      },
+      {
+        "word": "Corroborate",
+        "partOfSpeech": "Verb",
+        "bengaliMeaning": "দৃঢ়ভাবে সমর্থন বা প্রমাণ করা",
+        "cefrTag": "C2",
+        "definition": "To confirm or give support to a statement, theory, or finding.",
+        "collocations": [
+          "corroborate a hypothesis",
+          "corroborate empirical data",
+          "independently corroborate"
+        ],
+        "synonyms": [
+          "validate",
+          "authenticate",
+          "verify",
+          "confirm"
+        ],
+        "examples": [
+          "Independent satellite telemetry helped corroborate the climate model’s predictions.",
+          "Subsequent experiments corroborated the theorem across higher-dimensional lattices."
+        ]
+      },
+      {
+        "word": "Ephemeral",
+        "partOfSpeech": "Adjective",
+        "bengaliMeaning": "ক্ষণস্থায়ী / স্বল্পস্থায়ী",
+        "cefrTag": "C2",
+        "definition": "Lasting for a very short time; transitory.",
+        "collocations": [
+          "ephemeral advantage",
+          "ephemeral trend",
+          "ephemeral memory buffer"
+        ],
+        "synonyms": [
+          "transient",
+          "fleeting",
+          "short-lived",
+          "evanescent"
+        ],
+        "examples": [
+          "Speculative market rallies are often ephemeral unless underpinned by productivity gains.",
+          "The sandbox container allocates an ephemeral memory state that purges at 4:00 AM."
+        ]
+      },
+      {
+        "word": "Unprecedented",
+        "partOfSpeech": "Adjective",
+        "bengaliMeaning": "অভূতপূর্ব / নজিরবিহীন",
+        "cefrTag": "B2",
+        "definition": "Never done or known before; without previous example.",
+        "collocations": [
+          "unprecedented scale",
+          "unprecedented velocity",
+          "unprecedented convergence"
+        ],
+        "synonyms": [
+          "unparalleled",
+          "unmatched",
+          "novel",
+          "extraordinary"
+        ],
+        "examples": [
+          "Frontier reasoning models have achieved unprecedented accuracy on Olympiad mathematics.",
+          "The central bank faced unprecedented liquidity demand during the sovereign bond shift."
+        ]
+      },
+      {
+        "word": "Disparate",
+        "partOfSpeech": "Adjective",
+        "bengaliMeaning": "সম্পূর্ণ ভিন্নধর্মী / অসদৃশ",
+        "cefrTag": "C2",
+        "definition": "Essentially different in kind; not allowing comparison.",
+        "collocations": [
+          "disparate datasets",
+          "disparate disciplines",
+          "bridge disparate fields"
+        ],
+        "synonyms": [
+          "divergent",
+          "heterogeneous",
+          "distinct",
+          "dissimilar"
+        ],
+        "examples": [
+          "Modern neuro-symbolic systems unify disparate mathematical formalisms into a single proof engine.",
+          "Analysts synthesized disparate macroeconomic indicators into a coherent policy brief."
+        ]
+      }
+    ],
+    "grammar": [
+      {
+        "ruleTitle": "Fronted Adverbial Inversion (Seldom / Rarely)",
+        "levelTag": "C2 Level",
+        "explanation": "Placing negative or restrictive adverbs like \"Seldom\" or \"Rarely\" at the start of a clause triggers auxiliary-subject inversion for Band 9 rhetorical authority.",
+        "structureFormula": "Seldom / Rarely + Auxiliary (have / did / do) + Subject + Main Verb",
+        "examples": [
+          "Seldom have economists witnessed such an unprecedented convergence of compute and productivity.",
+          "Rarely did the empirical telemetry corroborate the initial theoretical assumption."
+        ],
+        "comparison": {
+          "title": "Standard vs C2 Inverted",
+          "optionA": {
+            "label": "B2 Standard",
+            "example": "Economists have seldom witnessed such an unprecedented convergence.",
+            "note": "Grammatically sound but lacks formal emphasis."
+          },
+          "optionB": {
+            "label": "C2 Inverted",
+            "example": "Seldom have economists witnessed such an unprecedented convergence.",
+            "note": "Elevated academic register ideal for IELTS Task 2 introductions."
+          }
+        },
+        "commonMistake": {
+          "incorrect": "Seldom economists have witnessed such a shift.",
+          "correct": "Seldom have economists witnessed such a shift.",
+          "explanation": "Never omit auxiliary inversion after a fronted negative adverbial."
+        }
+      },
+      {
+        "ruleTitle": "Nominalization in Academic Prose",
+        "levelTag": "C1 Level",
+        "explanation": "Converting verb-heavy clauses into dense noun phrases increases lexical density and objective academic tone.",
+        "structureFormula": "[Determiner + Adjective + Nominalized Noun] + [Analytical Verb] + [Object]",
+        "examples": [
+          "The rapid proliferation of autonomous systems necessitated stricter containment protocols.",
+          "Independent corroboration of the disparate datasets resolved the theoretical dispute."
+        ],
+        "comparison": {
+          "title": "Verbal Clause vs Nominalized Clause",
+          "optionA": {
+            "label": "Conversational",
+            "example": "Because autonomous systems proliferated rapidly, engineers needed stricter protocols.",
+            "note": "Wordy and informal."
+          },
+          "optionB": {
+            "label": "C1/C2 Nominalized",
+            "example": "The rapid proliferation of autonomous systems necessitated stricter protocols.",
+            "note": "High lexical density prized by IELTS examiners."
+          }
+        },
+        "commonMistake": {
+          "incorrect": "The proliferate of autonomous systems caused new rules.",
+          "correct": "The proliferation of autonomous systems necessitated new regulations.",
+          "explanation": "Ensure the noun form (\"proliferation\") is used rather than the base verb."
+        }
+      },
+      {
+        "ruleTitle": "Inverted Third Conditional (Had + Subject + Past Participle)",
+        "levelTag": "C2 Level",
+        "explanation": "Omits \"If\" and inverts \"Had\" before the subject to express counterfactual past analysis concisely.",
+        "structureFormula": "Had + Subject + Past Participle ..., Subject + would have + Past Participle",
+        "examples": [
+          "Had regulators intervened earlier, the liquidity crisis would not have exacerbated.",
+          "Had the telemetry not been corroborated, the ephemeral anomaly would have gone unnoticed."
+        ],
+        "comparison": {
+          "title": "If-Clause vs Inverted Had-Clause",
+          "optionA": {
+            "label": "B2 If-Clause",
+            "example": "If regulators had intervened earlier, the crisis would have been avoided.",
+            "note": "Standard conditional."
+          },
+          "optionB": {
+            "label": "C2 Inverted",
+            "example": "Had regulators intervened earlier, the crisis would have been avoided.",
+            "note": "Compact Band 9 counterfactual structure."
+          }
+        },
+        "commonMistake": {
+          "incorrect": "Had regulators intervene earlier, the crisis would be avoided.",
+          "correct": "Had regulators intervened earlier, the crisis would have been avoided.",
+          "explanation": "Use the past participle (\"intervened\") after inverted \"Had\"."
+        }
+      },
+      {
+        "ruleTitle": "Concessive Clauses with \"Albeit\" and \"Much as\"",
+        "levelTag": "C1 Level",
+        "explanation": "Introduces nuanced academic concessions without repetitive use of \"although\" or \"but\".",
+        "structureFormula": "Main Clause + , albeit + [Adjective / Adverbial Phrase]",
+        "examples": [
+          "The theorem prover synthesized a valid proof, albeit with considerable compute overhead.",
+          "Much as policymakers sought to stabilize prices, supply shocks exacerbated volatility."
+        ],
+        "comparison": {
+          "title": "Basic Concession vs Concise Albeit",
+          "optionA": {
+            "label": "B2 Basic",
+            "example": "The solver found a proof, although it used a lot of compute.",
+            "note": "Requires a full subordinate clause."
+          },
+          "optionB": {
+            "label": "C1/C2 Concise",
+            "example": "The solver synthesized a valid proof, albeit with high compute overhead.",
+            "note": "Embeds concession seamlessly inside a single clause."
+          }
+        },
+        "commonMistake": {
+          "incorrect": "Albeit the solver used high compute, it found a proof.",
+          "correct": "The solver found a proof, albeit with high compute.",
+          "explanation": "\"Albeit\" connects a phrase (not a full finite verb clause) to the main clause."
+        }
+      },
+      {
+        "ruleTitle": "Appositive Summary Noun Phrases (..., a shift that...)",
+        "levelTag": "B2 Level",
+        "explanation": "Appends a summarizing noun phrase (\"a phenomenon that...\", \"a conundrum that...\") to evaluate the preceding clause.",
+        "structureFormula": "Main Clause + , a [Summary Noun] + that + [Evaluative Relative Clause]",
+        "examples": [
+          "Sovereign clusters now verify code formally, a development that mitigates systemic risk.",
+          "Capital migrated toward ephemeral assets, a trend that exacerbated macro fragility."
+        ],
+        "comparison": {
+          "title": "Two Sentences vs Appositive Synthesis",
+          "optionA": {
+            "label": "Disconnected",
+            "example": "Clusters verify code formally. This development mitigates risk.",
+            "note": "Choppy sentence boundary."
+          },
+          "optionB": {
+            "label": "Integrated Appositive",
+            "example": "Clusters verify code formally, a development that mitigates systemic risk.",
+            "note": "Smooth academic cohesion."
+          }
+        },
+        "commonMistake": {
+          "incorrect": "Clusters verify code formally, which development mitigates risk.",
+          "correct": "Clusters verify code formally, a development that mitigates risk.",
+          "explanation": "Use an indefinite article + summary noun + \"that/which\"."
+        }
+      }
+    ],
+    "phrases": [
+      {
+        "phrase": "A double-edged sword",
+        "meaning": "A development or policy that carries both significant advantages and severe drawbacks simultaneously.",
+        "bengaliHint": "শাপে বর ও ঝুঁকি উভয়ই (দ্বিমুখী তলোয়ার)",
+        "combinedExample": "While ubiquitous automation boosts productivity, it remains a double-edged sword unless governments adopt a pragmatic reskilling strategy."
+      },
+      {
+        "phrase": "By the same token",
+        "meaning": "In the exact same way; for the same logical reason (used to transition between parallel arguments).",
+        "bengaliHint": "একই যুক্তিতে / একইভাবে",
+        "combinedExample": "Researchers have been working to mitigate algorithmic bias; by the same token, regulators must demand that firms substantiate their safety audits."
+      },
+      {
+        "phrase": "Walk a tightrope",
+        "meaning": "To navigate a delicate situation requiring extreme caution between two opposing pressures.",
+        "bengaliHint": "অত্যন্ত সতর্কতার সাথে ভারসাম্য রক্ষা করা",
+        "combinedExample": "Central banks have been walking a tightrope, adopting pragmatic rate adjustments amidst equivocal labor market data."
+      }
+    ],
+    "exercises": [
+      {
+        "id": 1,
+        "category": "VOCAB",
+        "targetRef": "Vocab: Exacerbate",
+        "question": "Which sentence demonstrates accurate B2 academic usage of \"Exacerbate\" (আরও খারাপ বা তীব্র করা)?",
+        "options": [
+          "Unchecked supply bottlenecks can exacerbate inflationary pressures across emerging economies.",
+          "The exacerbate was very happy yesterday in the small park.",
+          "They decided to quickly exacerbate the sandwich before lunch.",
+          "A exacerbate bicycle rode across the street without pedals."
+        ],
+        "correctIndex": 0,
+        "explanation": "\"Exacerbate\" (Verb) means: To make a problem, bad situation, or negative feeling worse."
+      },
+      {
+        "id": 2,
+        "category": "VOCAB",
+        "targetRef": "Vocab: Corroborate",
+        "question": "Which sentence demonstrates accurate B2 academic usage of \"Corroborate\" (দৃঢ়ভাবে সমর্থন বা প্রমাণ করা)?",
+        "options": [
+          "Independent satellite telemetry helped corroborate the climate model’s predictions.",
+          "The corroborate was very happy yesterday in the small park.",
+          "They decided to quickly corroborate the sandwich before lunch.",
+          "A corroborate bicycle rode across the street without pedals."
+        ],
+        "correctIndex": 0,
+        "explanation": "\"Corroborate\" (Verb) means: To confirm or give support to a statement, theory, or finding."
+      },
+      {
+        "id": 3,
+        "category": "VOCAB",
+        "targetRef": "Vocab: Ephemeral",
+        "question": "Which sentence demonstrates accurate B2 academic usage of \"Ephemeral\" (ক্ষণস্থায়ী / স্বল্পস্থায়ী)?",
+        "options": [
+          "Speculative market rallies are often ephemeral unless underpinned by productivity gains.",
+          "The ephemeral was very happy yesterday in the small park.",
+          "They decided to quickly ephemeral the sandwich before lunch.",
+          "A ephemeral bicycle rode across the street without pedals."
+        ],
+        "correctIndex": 0,
+        "explanation": "\"Ephemeral\" (Adjective) means: Lasting for a very short time; transitory."
+      },
+      {
+        "id": 4,
+        "category": "VOCAB",
+        "targetRef": "Vocab: Unprecedented",
+        "question": "Which sentence demonstrates accurate B2 academic usage of \"Unprecedented\" (অভূতপূর্ব / নজিরবিহীন)?",
+        "options": [
+          "Frontier reasoning models have achieved unprecedented accuracy on Olympiad mathematics.",
+          "The unprecedented was very happy yesterday in the small park.",
+          "They decided to quickly unprecedented the sandwich before lunch.",
+          "A unprecedented bicycle rode across the street without pedals."
+        ],
+        "correctIndex": 0,
+        "explanation": "\"Unprecedented\" (Adjective) means: Never done or known before; without previous example."
+      },
+      {
+        "id": 5,
+        "category": "VOCAB",
+        "targetRef": "Vocab: Disparate",
+        "question": "Which sentence demonstrates accurate B2 academic usage of \"Disparate\" (সম্পূর্ণ ভিন্নধর্মী / অসদৃশ)?",
+        "options": [
+          "Modern neuro-symbolic systems unify disparate mathematical formalisms into a single proof engine.",
+          "The disparate was very happy yesterday in the small park.",
+          "They decided to quickly disparate the sandwich before lunch.",
+          "A disparate bicycle rode across the street without pedals."
+        ],
+        "correctIndex": 0,
+        "explanation": "\"Disparate\" (Adjective) means: Essentially different in kind; not allowing comparison."
+      },
+      {
+        "id": 6,
+        "category": "GRAMMAR",
+        "targetRef": "Grammar: Fronted Adverbial Inversion (Seldom / Rarely)",
+        "question": "Select the sentence that accurately applies Fronted Adverbial Inversion (Seldom / Rarely):",
+        "options": [
+          "Seldom economists have witnessed such a shift.",
+          "Seldom have economists witnessed such a shift.",
+          "Seldom economists were witnessed such a shift.",
+          "Because of fronted adverbial inversion (seldom / rarely), the clause has no main verb."
+        ],
+        "correctIndex": 1,
+        "explanation": "Never omit auxiliary inversion after a fronted negative adverbial."
+      },
+      {
+        "id": 7,
+        "category": "GRAMMAR",
+        "targetRef": "Grammar: Nominalization in Academic Prose",
+        "question": "Select the sentence that accurately applies Nominalization in Academic Prose:",
+        "options": [
+          "The proliferate of autonomous systems caused new rules.",
+          "The proliferation of autonomous systems necessitated new regulations.",
+          "The proliferate of autonomous systems caused new rules.",
+          "Because of nominalization in academic prose, the clause has no main verb."
+        ],
+        "correctIndex": 1,
+        "explanation": "Ensure the noun form (\"proliferation\") is used rather than the base verb."
+      },
+      {
+        "id": 8,
+        "category": "GRAMMAR",
+        "targetRef": "Grammar: Inverted Third Conditional (Had + Subject + Past Participle)",
+        "question": "Select the sentence that accurately applies Inverted Third Conditional (Had + Subject + Past Participle):",
+        "options": [
+          "Had regulators intervene earlier, the crisis would be avoided.",
+          "Had regulators intervened earlier, the crisis would have been avoided.",
+          "Had regulators intervene earlier, the crisis would be avoided.",
+          "Because of inverted third conditional (had + subject + past participle), the clause has no main verb."
+        ],
+        "correctIndex": 1,
+        "explanation": "Use the past participle (\"intervened\") after inverted \"Had\"."
+      },
+      {
+        "id": 9,
+        "category": "GRAMMAR",
+        "targetRef": "Grammar: Concessive Clauses with \"Albeit\" and \"Much as\"",
+        "question": "Select the sentence that accurately applies Concessive Clauses with \"Albeit\" and \"Much as\":",
+        "options": [
+          "Albeit the solver used high compute, it found a proof.",
+          "The solver found a proof, albeit with high compute.",
+          "Albeit the solver used high compute, it found a proof.",
+          "Because of concessive clauses with \"albeit\" and \"much as\", the clause has no main verb."
+        ],
+        "correctIndex": 1,
+        "explanation": "\"Albeit\" connects a phrase (not a full finite verb clause) to the main clause."
+      },
+      {
+        "id": 10,
+        "category": "GRAMMAR",
+        "targetRef": "Grammar: Appositive Summary Noun Phrases (..., a shift that...)",
+        "question": "Select the sentence that accurately applies Appositive Summary Noun Phrases (..., a shift that...):",
+        "options": [
+          "Clusters verify code formally, which development mitigates risk.",
+          "Clusters verify code formally, a development that mitigates risk.",
+          "Clusters verify code formally, which development mitigates risk.",
+          "Because of appositive summary noun phrases (..., a shift that...), the clause has no main verb."
+        ],
+        "correctIndex": 1,
+        "explanation": "Use an indefinite article + summary noun + \"that/which\"."
+      }
+    ],
+    "scoreCorrect": null,
+    "scoreTotal": 10,
+    "accuracyPercent": 0,
+    "newsArticles": [],
+    "oneLineBriefs": [],
+    "dailyBook": null,
+    "extraActiveBooks": [],
+    "dailyFacts": [],
+    "currentWeekPapers": []
+  },
+  "earlierReplacedData": {
+    "replacedBatchesCount": 0,
+    "earlierVocabCount": 0,
+    "earlierGrammarCount": 0,
+    "earlierVocab": [],
+    "earlierGrammar": [],
+    "earlierLessons": [],
+    "earlierNewsArticles": [],
+    "previousBooks": [],
+    "earlierDailyFacts": [],
+    "previousResearchPapers": []
+  },
+  "lessonsForDate": [
+    {
+      "id": "lesson-2026-12-04-B2-b1-sync-s5-1796748785416",
+      "dateKey": "2026-12-04",
+      "cefrLevel": "B2",
+      "title": "Empirical Precision & Syntactic Nuance (B2 → C2) · Sync #5",
+      "source": "curated",
+      "scoreCorrect": null,
+      "scoreTotal": 10,
+      "vocabCompleted": false,
+      "grammarCompleted": false,
+      "completedAt": null,
+      "vocab": [
+        {
+          "word": "Exacerbate",
+          "partOfSpeech": "Verb",
+          "bengaliMeaning": "আরও খারাপ বা তীব্র করা",
+          "cefrTag": "C1",
+          "definition": "To make a problem, bad situation, or negative feeling worse.",
+          "collocations": [
+            "exacerbate inequality",
+            "exacerbate tensions",
+            "exacerbate inflation"
+          ],
+          "synonyms": [
+            "aggravate",
+            "intensify",
+            "compound",
+            "worsen"
+          ],
+          "examples": [
+            "Unchecked supply bottlenecks can exacerbate inflationary pressures across emerging economies.",
+            "Restrictive zoning laws often exacerbate urban housing shortages rather than resolving them."
+          ]
+        },
+        {
+          "word": "Corroborate",
+          "partOfSpeech": "Verb",
+          "bengaliMeaning": "দৃঢ়ভাবে সমর্থন বা প্রমাণ করা",
+          "cefrTag": "C2",
+          "definition": "To confirm or give support to a statement, theory, or finding.",
+          "collocations": [
+            "corroborate a hypothesis",
+            "corroborate empirical data",
+            "independently corroborate"
+          ],
+          "synonyms": [
+            "validate",
+            "authenticate",
+            "verify",
+            "confirm"
+          ],
+          "examples": [
+            "Independent satellite telemetry helped corroborate the climate model’s predictions.",
+            "Subsequent experiments corroborated the theorem across higher-dimensional lattices."
+          ]
+        },
+        {
+          "word": "Ephemeral",
+          "partOfSpeech": "Adjective",
+          "bengaliMeaning": "ক্ষণস্থায়ী / স্বল্পস্থায়ী",
+          "cefrTag": "C2",
+          "definition": "Lasting for a very short time; transitory.",
+          "collocations": [
+            "ephemeral advantage",
+            "ephemeral trend",
+            "ephemeral memory buffer"
+          ],
+          "synonyms": [
+            "transient",
+            "fleeting",
+            "short-lived",
+            "evanescent"
+          ],
+          "examples": [
+            "Speculative market rallies are often ephemeral unless underpinned by productivity gains.",
+            "The sandbox container allocates an ephemeral memory state that purges at 4:00 AM."
+          ]
+        },
+        {
+          "word": "Unprecedented",
+          "partOfSpeech": "Adjective",
+          "bengaliMeaning": "অভূতপূর্ব / নজিরবিহীন",
+          "cefrTag": "B2",
+          "definition": "Never done or known before; without previous example.",
+          "collocations": [
+            "unprecedented scale",
+            "unprecedented velocity",
+            "unprecedented convergence"
+          ],
+          "synonyms": [
+            "unparalleled",
+            "unmatched",
+            "novel",
+            "extraordinary"
+          ],
+          "examples": [
+            "Frontier reasoning models have achieved unprecedented accuracy on Olympiad mathematics.",
+            "The central bank faced unprecedented liquidity demand during the sovereign bond shift."
+          ]
+        },
+        {
+          "word": "Disparate",
+          "partOfSpeech": "Adjective",
+          "bengaliMeaning": "সম্পূর্ণ ভিন্নধর্মী / অসদৃশ",
+          "cefrTag": "C2",
+          "definition": "Essentially different in kind; not allowing comparison.",
+          "collocations": [
+            "disparate datasets",
+            "disparate disciplines",
+            "bridge disparate fields"
+          ],
+          "synonyms": [
+            "divergent",
+            "heterogeneous",
+            "distinct",
+            "dissimilar"
+          ],
+          "examples": [
+            "Modern neuro-symbolic systems unify disparate mathematical formalisms into a single proof engine.",
+            "Analysts synthesized disparate macroeconomic indicators into a coherent policy brief."
+          ]
+        }
+      ],
+      "grammar": [
+        {
+          "ruleTitle": "Fronted Adverbial Inversion (Seldom / Rarely)",
+          "levelTag": "C2 Level",
+          "explanation": "Placing negative or restrictive adverbs like \"Seldom\" or \"Rarely\" at the start of a clause triggers auxiliary-subject inversion for Band 9 rhetorical authority.",
+          "structureFormula": "Seldom / Rarely + Auxiliary (have / did / do) + Subject + Main Verb",
+          "examples": [
+            "Seldom have economists witnessed such an unprecedented convergence of compute and productivity.",
+            "Rarely did the empirical telemetry corroborate the initial theoretical assumption."
+          ],
+          "comparison": {
+            "title": "Standard vs C2 Inverted",
+            "optionA": {
+              "label": "B2 Standard",
+              "example": "Economists have seldom witnessed such an unprecedented convergence.",
+              "note": "Grammatically sound but lacks formal emphasis."
+            },
+            "optionB": {
+              "label": "C2 Inverted",
+              "example": "Seldom have economists witnessed such an unprecedented convergence.",
+              "note": "Elevated academic register ideal for IELTS Task 2 introductions."
+            }
+          },
+          "commonMistake": {
+            "incorrect": "Seldom economists have witnessed such a shift.",
+            "correct": "Seldom have economists witnessed such a shift.",
+            "explanation": "Never omit auxiliary inversion after a fronted negative adverbial."
+          }
+        },
+        {
+          "ruleTitle": "Nominalization in Academic Prose",
+          "levelTag": "C1 Level",
+          "explanation": "Converting verb-heavy clauses into dense noun phrases increases lexical density and objective academic tone.",
+          "structureFormula": "[Determiner + Adjective + Nominalized Noun] + [Analytical Verb] + [Object]",
+          "examples": [
+            "The rapid proliferation of autonomous systems necessitated stricter containment protocols.",
+            "Independent corroboration of the disparate datasets resolved the theoretical dispute."
+          ],
+          "comparison": {
+            "title": "Verbal Clause vs Nominalized Clause",
+            "optionA": {
+              "label": "Conversational",
+              "example": "Because autonomous systems proliferated rapidly, engineers needed stricter protocols.",
+              "note": "Wordy and informal."
+            },
+            "optionB": {
+              "label": "C1/C2 Nominalized",
+              "example": "The rapid proliferation of autonomous systems necessitated stricter protocols.",
+              "note": "High lexical density prized by IELTS examiners."
+            }
+          },
+          "commonMistake": {
+            "incorrect": "The proliferate of autonomous systems caused new rules.",
+            "correct": "The proliferation of autonomous systems necessitated new regulations.",
+            "explanation": "Ensure the noun form (\"proliferation\") is used rather than the base verb."
+          }
+        },
+        {
+          "ruleTitle": "Inverted Third Conditional (Had + Subject + Past Participle)",
+          "levelTag": "C2 Level",
+          "explanation": "Omits \"If\" and inverts \"Had\" before the subject to express counterfactual past analysis concisely.",
+          "structureFormula": "Had + Subject + Past Participle ..., Subject + would have + Past Participle",
+          "examples": [
+            "Had regulators intervened earlier, the liquidity crisis would not have exacerbated.",
+            "Had the telemetry not been corroborated, the ephemeral anomaly would have gone unnoticed."
+          ],
+          "comparison": {
+            "title": "If-Clause vs Inverted Had-Clause",
+            "optionA": {
+              "label": "B2 If-Clause",
+              "example": "If regulators had intervened earlier, the crisis would have been avoided.",
+              "note": "Standard conditional."
+            },
+            "optionB": {
+              "label": "C2 Inverted",
+              "example": "Had regulators intervened earlier, the crisis would have been avoided.",
+              "note": "Compact Band 9 counterfactual structure."
+            }
+          },
+          "commonMistake": {
+            "incorrect": "Had regulators intervene earlier, the crisis would be avoided.",
+            "correct": "Had regulators intervened earlier, the crisis would have been avoided.",
+            "explanation": "Use the past participle (\"intervened\") after inverted \"Had\"."
+          }
+        },
+        {
+          "ruleTitle": "Concessive Clauses with \"Albeit\" and \"Much as\"",
+          "levelTag": "C1 Level",
+          "explanation": "Introduces nuanced academic concessions without repetitive use of \"although\" or \"but\".",
+          "structureFormula": "Main Clause + , albeit + [Adjective / Adverbial Phrase]",
+          "examples": [
+            "The theorem prover synthesized a valid proof, albeit with considerable compute overhead.",
+            "Much as policymakers sought to stabilize prices, supply shocks exacerbated volatility."
+          ],
+          "comparison": {
+            "title": "Basic Concession vs Concise Albeit",
+            "optionA": {
+              "label": "B2 Basic",
+              "example": "The solver found a proof, although it used a lot of compute.",
+              "note": "Requires a full subordinate clause."
+            },
+            "optionB": {
+              "label": "C1/C2 Concise",
+              "example": "The solver synthesized a valid proof, albeit with high compute overhead.",
+              "note": "Embeds concession seamlessly inside a single clause."
+            }
+          },
+          "commonMistake": {
+            "incorrect": "Albeit the solver used high compute, it found a proof.",
+            "correct": "The solver found a proof, albeit with high compute.",
+            "explanation": "\"Albeit\" connects a phrase (not a full finite verb clause) to the main clause."
+          }
+        },
+        {
+          "ruleTitle": "Appositive Summary Noun Phrases (..., a shift that...)",
+          "levelTag": "B2 Level",
+          "explanation": "Appends a summarizing noun phrase (\"a phenomenon that...\", \"a conundrum that...\") to evaluate the preceding clause.",
+          "structureFormula": "Main Clause + , a [Summary Noun] + that + [Evaluative Relative Clause]",
+          "examples": [
+            "Sovereign clusters now verify code formally, a development that mitigates systemic risk.",
+            "Capital migrated toward ephemeral assets, a trend that exacerbated macro fragility."
+          ],
+          "comparison": {
+            "title": "Two Sentences vs Appositive Synthesis",
+            "optionA": {
+              "label": "Disconnected",
+              "example": "Clusters verify code formally. This development mitigates risk.",
+              "note": "Choppy sentence boundary."
+            },
+            "optionB": {
+              "label": "Integrated Appositive",
+              "example": "Clusters verify code formally, a development that mitigates systemic risk.",
+              "note": "Smooth academic cohesion."
+            }
+          },
+          "commonMistake": {
+            "incorrect": "Clusters verify code formally, which development mitigates risk.",
+            "correct": "Clusters verify code formally, a development that mitigates risk.",
+            "explanation": "Use an indefinite article + summary noun + \"that/which\"."
+          }
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "A double-edged sword",
+          "meaning": "A development or policy that carries both significant advantages and severe drawbacks simultaneously.",
+          "bengaliHint": "শাপে বর ও ঝুঁকি উভয়ই (দ্বিমুখী তলোয়ার)",
+          "combinedExample": "While ubiquitous automation boosts productivity, it remains a double-edged sword unless governments adopt a pragmatic reskilling strategy."
+        },
+        {
+          "phrase": "By the same token",
+          "meaning": "In the exact same way; for the same logical reason (used to transition between parallel arguments).",
+          "bengaliHint": "একই যুক্তিতে / একইভাবে",
+          "combinedExample": "Researchers have been working to mitigate algorithmic bias; by the same token, regulators must demand that firms substantiate their safety audits."
+        },
+        {
+          "phrase": "Walk a tightrope",
+          "meaning": "To navigate a delicate situation requiring extreme caution between two opposing pressures.",
+          "bengaliHint": "অত্যন্ত সতর্কতার সাথে ভারসাম্য রক্ষা করা",
+          "combinedExample": "Central banks have been walking a tightrope, adopting pragmatic rate adjustments amidst equivocal labor market data."
+        }
+      ],
+      "exercises": [
+        {
+          "id": 1,
+          "category": "VOCAB",
+          "targetRef": "Vocab: Exacerbate",
+          "question": "Which sentence demonstrates accurate B2 academic usage of \"Exacerbate\" (আরও খারাপ বা তীব্র করা)?",
+          "options": [
+            "Unchecked supply bottlenecks can exacerbate inflationary pressures across emerging economies.",
+            "The exacerbate was very happy yesterday in the small park.",
+            "They decided to quickly exacerbate the sandwich before lunch.",
+            "A exacerbate bicycle rode across the street without pedals."
+          ],
+          "correctIndex": 0,
+          "explanation": "\"Exacerbate\" (Verb) means: To make a problem, bad situation, or negative feeling worse."
+        },
+        {
+          "id": 2,
+          "category": "VOCAB",
+          "targetRef": "Vocab: Corroborate",
+          "question": "Which sentence demonstrates accurate B2 academic usage of \"Corroborate\" (দৃঢ়ভাবে সমর্থন বা প্রমাণ করা)?",
+          "options": [
+            "Independent satellite telemetry helped corroborate the climate model’s predictions.",
+            "The corroborate was very happy yesterday in the small park.",
+            "They decided to quickly corroborate the sandwich before lunch.",
+            "A corroborate bicycle rode across the street without pedals."
+          ],
+          "correctIndex": 0,
+          "explanation": "\"Corroborate\" (Verb) means: To confirm or give support to a statement, theory, or finding."
+        },
+        {
+          "id": 3,
+          "category": "VOCAB",
+          "targetRef": "Vocab: Ephemeral",
+          "question": "Which sentence demonstrates accurate B2 academic usage of \"Ephemeral\" (ক্ষণস্থায়ী / স্বল্পস্থায়ী)?",
+          "options": [
+            "Speculative market rallies are often ephemeral unless underpinned by productivity gains.",
+            "The ephemeral was very happy yesterday in the small park.",
+            "They decided to quickly ephemeral the sandwich before lunch.",
+            "A ephemeral bicycle rode across the street without pedals."
+          ],
+          "correctIndex": 0,
+          "explanation": "\"Ephemeral\" (Adjective) means: Lasting for a very short time; transitory."
+        },
+        {
+          "id": 4,
+          "category": "VOCAB",
+          "targetRef": "Vocab: Unprecedented",
+          "question": "Which sentence demonstrates accurate B2 academic usage of \"Unprecedented\" (অভূতপূর্ব / নজিরবিহীন)?",
+          "options": [
+            "Frontier reasoning models have achieved unprecedented accuracy on Olympiad mathematics.",
+            "The unprecedented was very happy yesterday in the small park.",
+            "They decided to quickly unprecedented the sandwich before lunch.",
+            "A unprecedented bicycle rode across the street without pedals."
+          ],
+          "correctIndex": 0,
+          "explanation": "\"Unprecedented\" (Adjective) means: Never done or known before; without previous example."
+        },
+        {
+          "id": 5,
+          "category": "VOCAB",
+          "targetRef": "Vocab: Disparate",
+          "question": "Which sentence demonstrates accurate B2 academic usage of \"Disparate\" (সম্পূর্ণ ভিন্নধর্মী / অসদৃশ)?",
+          "options": [
+            "Modern neuro-symbolic systems unify disparate mathematical formalisms into a single proof engine.",
+            "The disparate was very happy yesterday in the small park.",
+            "They decided to quickly disparate the sandwich before lunch.",
+            "A disparate bicycle rode across the street without pedals."
+          ],
+          "correctIndex": 0,
+          "explanation": "\"Disparate\" (Adjective) means: Essentially different in kind; not allowing comparison."
+        },
+        {
+          "id": 6,
+          "category": "GRAMMAR",
+          "targetRef": "Grammar: Fronted Adverbial Inversion (Seldom / Rarely)",
+          "question": "Select the sentence that accurately applies Fronted Adverbial Inversion (Seldom / Rarely):",
+          "options": [
+            "Seldom economists have witnessed such a shift.",
+            "Seldom have economists witnessed such a shift.",
+            "Seldom economists were witnessed such a shift.",
+            "Because of fronted adverbial inversion (seldom / rarely), the clause has no main verb."
+          ],
+          "correctIndex": 1,
+          "explanation": "Never omit auxiliary inversion after a fronted negative adverbial."
+        },
+        {
+          "id": 7,
+          "category": "GRAMMAR",
+          "targetRef": "Grammar: Nominalization in Academic Prose",
+          "question": "Select the sentence that accurately applies Nominalization in Academic Prose:",
+          "options": [
+            "The proliferate of autonomous systems caused new rules.",
+            "The proliferation of autonomous systems necessitated new regulations.",
+            "The proliferate of autonomous systems caused new rules.",
+            "Because of nominalization in academic prose, the clause has no main verb."
+          ],
+          "correctIndex": 1,
+          "explanation": "Ensure the noun form (\"proliferation\") is used rather than the base verb."
+        },
+        {
+          "id": 8,
+          "category": "GRAMMAR",
+          "targetRef": "Grammar: Inverted Third Conditional (Had + Subject + Past Participle)",
+          "question": "Select the sentence that accurately applies Inverted Third Conditional (Had + Subject + Past Participle):",
+          "options": [
+            "Had regulators intervene earlier, the crisis would be avoided.",
+            "Had regulators intervened earlier, the crisis would have been avoided.",
+            "Had regulators intervene earlier, the crisis would be avoided.",
+            "Because of inverted third conditional (had + subject + past participle), the clause has no main verb."
+          ],
+          "correctIndex": 1,
+          "explanation": "Use the past participle (\"intervened\") after inverted \"Had\"."
+        },
+        {
+          "id": 9,
+          "category": "GRAMMAR",
+          "targetRef": "Grammar: Concessive Clauses with \"Albeit\" and \"Much as\"",
+          "question": "Select the sentence that accurately applies Concessive Clauses with \"Albeit\" and \"Much as\":",
+          "options": [
+            "Albeit the solver used high compute, it found a proof.",
+            "The solver found a proof, albeit with high compute.",
+            "Albeit the solver used high compute, it found a proof.",
+            "Because of concessive clauses with \"albeit\" and \"much as\", the clause has no main verb."
+          ],
+          "correctIndex": 1,
+          "explanation": "\"Albeit\" connects a phrase (not a full finite verb clause) to the main clause."
+        },
+        {
+          "id": 10,
+          "category": "GRAMMAR",
+          "targetRef": "Grammar: Appositive Summary Noun Phrases (..., a shift that...)",
+          "question": "Select the sentence that accurately applies Appositive Summary Noun Phrases (..., a shift that...):",
+          "options": [
+            "Clusters verify code formally, which development mitigates risk.",
+            "Clusters verify code formally, a development that mitigates risk.",
+            "Clusters verify code formally, which development mitigates risk.",
+            "Because of appositive summary noun phrases (..., a shift that...), the clause has no main verb."
+          ],
+          "correctIndex": 1,
+          "explanation": "Use an indefinite article + summary noun + \"that/which\"."
+        }
+      ],
+      "batchMode": "sync",
+      "generatedDate": "2026-12-04",
+      "generatedAt": "2026-12-04T08:30:00.000Z",
+      "isImported": true,
+      "importedAt": "2026-12-08T16:53:05.514Z"
+    }
+  ]
+}

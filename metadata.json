@@ -1,0 +1,6 @@
+{
+  "name": "ATLAS — IELTS & Knowledge OS",
+  "description": "AI-powered IELTS & C2 English Academy, personalized vocabulary-integrated news, time-managed research papers, and spaced-repetition learning.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
