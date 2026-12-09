@@ -523,7 +523,8 @@ export function EnglishAcademyView({
                       </h2>
                       <button
                         type="button"
-                        onClick={() => speakText(`${item.word}. ${item.definition}`)}
+                        data-testid={`pronounce-word-${item.word}`}
+                        onClick={() => speakText(item.word)}
                         aria-label={`Pronounce ${item.word}`}
                         className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
                       >

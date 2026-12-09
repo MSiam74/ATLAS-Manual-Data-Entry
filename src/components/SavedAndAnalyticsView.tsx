@@ -369,6 +369,7 @@ export function SettingsView({
   onOpenManualLlm?: () => void;
 }) {
   const [draftLevel, setDraftLevel] = useState<CefrLevel>(profile.cefrLevel);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState<boolean>(false);
   const reminders: SectionReminder[] = profile.reminders || [];
   const refreshHour = profile.dailyRefreshHour ?? 4;
 
@@ -404,7 +405,7 @@ export function SettingsView({
   const handleTestVoice = () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance('Pragmatic solution.');
+      const u = new SpeechSynthesisUtterance('Pragmatic');
       u.lang = profile.ttsAccent || 'en-GB';
       u.rate = profile.ttsRate || 1.0;
       window.speechSynthesis.speak(u);
@@ -787,7 +788,8 @@ export function SettingsView({
             {onResetAllProgress && (
               <button
                 type="button"
-                onClick={onResetAllProgress}
+                data-testid="settings-reset-btn"
+                onClick={() => setResetConfirmOpen(true)}
                 className="px-2.5 py-1 rounded-lg border border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300 text-xs font-semibold flex items-center gap-1 hover:bg-red-500/20 transition cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -797,6 +799,61 @@ export function SettingsView({
           </div>
         </section>
       </div>
+
+      {/* Reset Confirmation Popup Window */}
+      {resetConfirmOpen && onResetAllProgress && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="reset-confirmation-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111317] p-5 shadow-2xl space-y-4">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-red-500/15 text-red-600 dark:text-red-400">
+                <RotateCcw className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  Reset Progress?
+                </h3>
+                <p className="text-xs text-zinc-500">
+                  Confirm before resetting your study state
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed">
+              Are you sure you want to reset your progress? This will reset your XP points,
+              streak, saved bookmarks, and settings back to default, while keeping all your JSON
+              files in <code className="font-mono-tabular text-emerald-600 dark:text-emerald-400">/previously_generated_data/</code> untouched.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                data-testid="cancel-reset-btn"
+                onClick={() => setResetConfirmOpen(false)}
+                className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-reset-btn"
+                onClick={() => {
+                  setResetConfirmOpen(false);
+                  onResetAllProgress();
+                }}
+                className="px-3.5 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-500 transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Yes, Reset</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

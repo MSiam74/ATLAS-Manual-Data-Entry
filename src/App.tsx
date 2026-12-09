@@ -506,7 +506,7 @@ export default function App() {
   };
 
   // Current active daily lesson for selected CEFR level
-  // Uses avoidLeadWords from earlier lessons so Day 2 never repeats Day 1's vocabulary
+  // Defaults to the latest JSON file from previously generated data when today's lesson has not been generated yet
   const currentLesson: DailyLesson = useMemo(() => {
     const exactMatch = lessons.find(
       (l) => l.dateKey === todayCycleKey && l.cefrLevel === profile.cefrLevel
@@ -514,6 +514,18 @@ export default function App() {
     if (exactMatch) return exactMatch;
     const anyTodayMatch = lessons.find((l) => l.dateKey === todayCycleKey);
     if (anyTodayMatch) return anyTodayMatch;
+
+    if (lessons.length > 0) {
+      const sortedByDateDesc = [...lessons].sort((a, b) =>
+        b.dateKey.localeCompare(a.dateKey)
+      );
+      const latestDateKey = sortedByDateDesc[0].dateKey;
+      const latestMatchingLevel = sortedByDateDesc.find(
+        (l) => l.dateKey === latestDateKey && l.cefrLevel === profile.cefrLevel
+      );
+      return latestMatchingLevel || sortedByDateDesc[0];
+    }
+
     const previousWords = lessons
       .map((l) => l.vocab?.[0]?.word)
       .filter((w): w is string => Boolean(w));
@@ -1441,19 +1453,20 @@ export default function App() {
       };
     });
 
-    for (const dk of uniqueDates) {
-      try {
-        const res = await fetch(`/api/history-files/${encodeURIComponent(dk)}`, {
-          method: 'DELETE',
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.profile) setProfile(data.profile);
-          if (Array.isArray(data.historyFiles)) setHistoryFiles(data.historyFiles);
-        }
-      } catch {
-        // Updated in local state
+    try {
+      const res = await fetch('/api/history-files/delete-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dateKeys: uniqueDates }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.profile) setProfile(data.profile);
+        if (Array.isArray(data.lessons)) setLessons(data.lessons);
+        if (Array.isArray(data.historyFiles)) setHistoryFiles(data.historyFiles);
       }
+    } catch {
+      // Updated in local state
     }
 
     showToast(
@@ -1516,7 +1529,7 @@ export default function App() {
     showToast(`Restored ${dateKey}.json from Trash.`);
   };
 
-  // Revise 1-Month Trash: Permanently delete a JSON file from Trash
+  // Calendar 1-Month Trash: Permanently delete a JSON file from Trash
   const handlePurgeTrashedFile = async (dateKey: string) => {
     setProfile((prev) => ({
       ...prev,
@@ -1535,7 +1548,38 @@ export default function App() {
     } catch {
       // Removed locally
     }
-    showToast(`Permanently deleted ${dateKey}.json from Trash.`);
+    showToast(`Permanently deleted ${dateKey}.json from Trash forever.`);
+  };
+
+  // Calendar 1-Month Trash: Batch permanently delete single, multiple, or ALL trashed files forever
+  const handleBatchPurgeTrashedFiles = async (dateKeys: string[], purgeAll = false) => {
+    const uniqueDates = Array.from(new Set(dateKeys));
+    const dateSet = new Set(uniqueDates);
+    setProfile((prev) => ({
+      ...prev,
+      trashedHistoryFiles: purgeAll
+        ? []
+        : (prev.trashedHistoryFiles || []).filter((t) => !dateSet.has(t.dateKey)),
+    }));
+    try {
+      const res = await fetch('/api/history-files/trash/purge-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dateKeys: uniqueDates, purgeAll }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.profile) setProfile(data.profile);
+        if (Array.isArray(data.historyFiles)) setHistoryFiles(data.historyFiles);
+      }
+    } catch {
+      // Removed locally
+    }
+    showToast(
+      purgeAll
+        ? 'Permanently emptied all trashed JSON files forever.'
+        : `Permanently deleted ${uniqueDates.length} file${uniqueDates.length === 1 ? '' : 's'} from Trash forever.`
+    );
   };
 
   // Calendar Project Folder: Import a folder / batch of date JSON files & Sync with Calendar dates
@@ -1790,15 +1834,30 @@ export default function App() {
 
   const handleResetAllProgress = async () => {
     const nowKey = getStudyCycleDateKey(new Date(), 4);
+    const earliestLessonDate = [
+      nowKey,
+      ...lessons.map((l) => l.dateKey).filter(Boolean),
+    ].sort()[0];
     const freshProfile: UserProfile = {
       ...DEFAULT_USER_PROFILE,
       xpPoints: 0,
       streakDays: 0,
-      journeyStartDate: nowKey,
+      journeyStartDate: earliestLessonDate || nowKey,
       generatedCycles: {},
+      reviseDays: {},
+      importedDates: profile.importedDates || [],
+      hiddenImportedDates: profile.hiddenImportedDates || [],
+      hideAllImportedInCalendar: Boolean(profile.hideAllImportedInCalendar),
+      trashedHistoryFiles: profile.trashedHistoryFiles || [],
     };
     setProfile(freshProfile);
-    setLessons([]);
+    // Keep existing JSON lessons intact, resetting only exercise scores
+    setLessons((prev) =>
+      prev.map((l) => ({
+        ...l,
+        scoreCorrect: null,
+      }))
+    );
     setSavedItems([]);
     setPointsLedger([]);
     setPreviousResearchPapers([]);
@@ -1810,15 +1869,20 @@ export default function App() {
     setDailyFacts(INITIAL_DAILY_FACTS);
     setEarlierDailyFacts([]);
 
-    if (typeof window !== 'undefined') {
-      window.localStorage.removeItem(LOCAL_STORAGE_KEY);
-    }
     try {
-      await fetch('/api/reset', { method: 'POST' });
+      const res = await fetch('/api/reset', { method: 'POST' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.profile) setProfile(data.profile);
+        if (Array.isArray(data.lessons)) setLessons(data.lessons);
+        if (Array.isArray(data.historyFiles)) setHistoryFiles(data.historyFiles);
+      }
     } catch {
       // Local reset complete
     }
-    showToast('Reset all progress to zero. Journey restarted from today!');
+    showToast(
+      'Reset progress to zero (all JSON files in /previously_generated_data/ kept intact).'
+    );
   };
 
   const isExpanded = !desktopSidebarCollapsed || sidebarOpen;
@@ -2186,6 +2250,7 @@ export default function App() {
               onBatchDeleteHistoryFiles={handleBatchDeleteHistoryFiles}
               onRestoreTrashedFile={handleRestoreTrashedFile}
               onPurgeTrashedFile={handlePurgeTrashedFile}
+              onBatchPurgeTrashedFiles={handleBatchPurgeTrashedFiles}
               onImportFolderAndSync={handleImportFolderAndSync}
               onToggleHideImported={handleToggleHideImported}
               onOpenReviseForDate={() => setActiveNav('revise')}

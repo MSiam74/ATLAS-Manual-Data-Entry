@@ -195,6 +195,84 @@ function enforceCycleAndMemoryEfficiency(store: AtlasStore): AtlasStore {
   return store;
 }
 
+function hydrateStoreFromDiskHistoryFiles(
+  store: AtlasStore,
+  resetScores = false
+): AtlasStore {
+  try {
+    if (!fs.existsSync(PREVIOUS_DATA_DIR)) return store;
+    const trashedDateSet = new Set(
+      (store.profile.trashedHistoryFiles || []).map((t) => t.dateKey)
+    );
+    const files = fs
+      .readdirSync(PREVIOUS_DATA_DIR)
+      .filter((f) => f.endsWith('.json'))
+      .sort((a, b) => b.localeCompare(a));
+
+    if (files.length === 0) return store;
+
+    const existingLessonDates = new Set(store.lessons.map((l) => l.dateKey));
+    const hydratedLessons: DailyLesson[] = [...store.lessons];
+
+    files.forEach((fileName) => {
+      const dKey = fileName.replace(/\.json$/i, '');
+      if (trashedDateSet.has(dKey)) return;
+      if (existingLessonDates.has(dKey)) return;
+
+      const fullPath = path.resolve(PREVIOUS_DATA_DIR, fileName);
+      try {
+        const raw = fs.readFileSync(fullPath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        const normalized = normalizeImportedDateArchive(
+          parsed,
+          fileName,
+          dKey,
+          store.profile.cefrLevel
+        );
+        if (normalized && normalized.lessonsForDate.length > 0) {
+          normalized.lessonsForDate.forEach((lesson) => {
+            hydratedLessons.push(
+              resetScores
+                ? {
+                    ...lesson,
+                    scoreCorrect: null,
+                  }
+                : lesson
+            );
+          });
+          existingLessonDates.add(dKey);
+        }
+      } catch {
+        // Skip unreadable file
+      }
+    });
+
+    if (resetScores) {
+      store.lessons = hydratedLessons.map((l) => ({
+        ...l,
+        scoreCorrect: null,
+      }));
+    } else {
+      store.lessons = hydratedLessons;
+    }
+
+    // Sort lessons so the latest JSON file date comes first by default
+    store.lessons.sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+
+    // Ensure journeyStartDate covers the earliest JSON file date
+    const allDates = [
+      store.profile.journeyStartDate || store.activeCycleDateKey,
+      ...store.lessons.map((l) => l.dateKey).filter(Boolean),
+    ].sort();
+    if (allDates[0]) {
+      store.profile.journeyStartDate = allDates[0];
+    }
+  } catch {
+    // Keep existing store
+  }
+  return store;
+}
+
 function loadStore(): AtlasStore {
   const nowDateKey = getStudyCycleDateKey(new Date(), DEFAULT_USER_PROFILE.dailyRefreshHour ?? 4);
   const nowWeekKey = getCurrentWeekKey(new Date(), DEFAULT_USER_PROFILE.dailyRefreshHour ?? 4);
@@ -206,7 +284,8 @@ function loadStore(): AtlasStore {
       const raw = fs.readFileSync(STORE_PATH, 'utf-8');
       const parsed = JSON.parse(raw) as AtlasStore;
       if (parsed && parsed.profile && Array.isArray(parsed.lessons)) {
-        const enforced = enforceCycleAndMemoryEfficiency(parsed);
+        const hydrated = hydrateStoreFromDiskHistoryFiles(parsed, false);
+        const enforced = enforceCycleAndMemoryEfficiency(hydrated);
         syncDateHistoryFiles(enforced);
         return enforced;
       }
@@ -215,19 +294,22 @@ function loadStore(): AtlasStore {
     console.warn('Initializing fresh local store:', err);
   }
 
-  const initial: AtlasStore = {
-    activeCycleDateKey: nowDateKey,
-    activeWeekKey: nowWeekKey,
-    profile: { ...DEFAULT_USER_PROFILE },
-    lessons: [...HISTORICAL_LESSONS],
-    newsArticles: [...INITIAL_NEWS_ARTICLES],
-    oneLineBriefs: [...INITIAL_ONE_LINE_BRIEFS],
-    currentWeekPapers: [...INITIAL_CURRENT_WEEK_PAPERS].slice(0, 2),
-    previousResearchPapers: [...INITIAL_PREVIOUS_PAPERS],
-    dailyBook: { ...INITIAL_DAILY_BOOK, dateKey: nowDateKey },
-    savedItems: [...INITIAL_SAVED_ITEMS],
-    pointsLedger: [...INITIAL_POINTS_LEDGER],
-  };
+  const initial: AtlasStore = hydrateStoreFromDiskHistoryFiles(
+    {
+      activeCycleDateKey: nowDateKey,
+      activeWeekKey: nowWeekKey,
+      profile: { ...DEFAULT_USER_PROFILE },
+      lessons: [...HISTORICAL_LESSONS],
+      newsArticles: [...INITIAL_NEWS_ARTICLES],
+      oneLineBriefs: [...INITIAL_ONE_LINE_BRIEFS],
+      currentWeekPapers: [...INITIAL_CURRENT_WEEK_PAPERS].slice(0, 2),
+      previousResearchPapers: [...INITIAL_PREVIOUS_PAPERS],
+      dailyBook: { ...INITIAL_DAILY_BOOK, dateKey: nowDateKey },
+      savedItems: [...INITIAL_SAVED_ITEMS],
+      pointsLedger: [...INITIAL_POINTS_LEDGER],
+    },
+    false
+  );
   saveStore(initial);
   return initial;
 }
@@ -677,6 +759,113 @@ async function startServer() {
     });
   });
 
+  // 1e-batch. BATCH DELETE multiple date-named JSON files from /previously_generated_data/ -> Moves all selected files to 1-Month Trash atomically
+  app.post('/api/history-files/delete-batch', (req, res) => {
+    const { dateKeys = [] } = (req.body || {}) as { dateKeys?: string[] };
+    const cleanDates = Array.from(
+      new Set(
+        (Array.isArray(dateKeys) ? dateKeys : [])
+          .map((d) => String(d || '').replace(/[^0-9-]/g, ''))
+          .filter(Boolean)
+      )
+    );
+    if (cleanDates.length === 0) {
+      return res.status(400).json({ error: 'No valid dateKeys provided' });
+    }
+
+    const newTrashedItems = cleanDates.map((cleanDate) => {
+      const filePath = path.resolve(PREVIOUS_DATA_DIR, `${cleanDate}.json`);
+      let rawArchiveJson: Record<string, any> | undefined;
+      if (fs.existsSync(filePath)) {
+        try {
+          rawArchiveJson = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        } catch {
+          // Fallback to lessons snapshot
+        }
+        try {
+          fs.unlinkSync(filePath);
+        } catch (err) {
+          console.error('Failed to delete history file:', err);
+        }
+      }
+
+      const lessonsForDate = store.lessons.filter((l) => l.dateKey === cleanDate);
+      const reviseForDate = store.profile.reviseDays?.[cleanDate] || null;
+      const item = createTrashedHistoryFileItem({
+        dateKey: cleanDate,
+        generatedDate:
+          (rawArchiveJson?.generatedDate as string) ||
+          lessonsForDate[0]?.generatedDate ||
+          reviseForDate?.generatedDate ||
+          cleanDate,
+        generatedAt:
+          (rawArchiveJson?.generatedAt as string) ||
+          lessonsForDate[0]?.generatedAt ||
+          reviseForDate?.generatedAt ||
+          new Date().toISOString(),
+        cefrLevel: lessonsForDate[0]?.cefrLevel || store.profile.cefrLevel,
+        lessonsForDate,
+        reviseRecord: reviseForDate,
+        rawArchiveJson,
+      });
+
+      try {
+        if (!fs.existsSync(TRASH_DATA_DIR)) {
+          fs.mkdirSync(TRASH_DATA_DIR, { recursive: true });
+        }
+        fs.writeFileSync(
+          path.resolve(TRASH_DATA_DIR, `${cleanDate}.json`),
+          JSON.stringify(item, null, 2),
+          'utf-8'
+        );
+      } catch {
+        // Stored in store.profile.trashedHistoryFiles
+      }
+      return item;
+    });
+
+    const dateSet = new Set(cleanDates);
+    store.profile.trashedHistoryFiles = pruneAndFormatTrashedHistoryFiles([
+      ...newTrashedItems,
+      ...(store.profile.trashedHistoryFiles || []).filter((t) => !dateSet.has(t.dateKey)),
+    ]);
+
+    store.lessons = store.lessons.filter((l) => !dateSet.has(l.dateKey));
+    store.profile.importedDates = (store.profile.importedDates || []).filter(
+      (d) => !dateSet.has(d)
+    );
+    store.profile.hiddenImportedDates = (store.profile.hiddenImportedDates || []).filter(
+      (d) => !dateSet.has(d)
+    );
+    if (store.profile.reviseDays) {
+      const nextRevise = { ...store.profile.reviseDays };
+      cleanDates.forEach((dk) => {
+        delete nextRevise[dk];
+      });
+      store.profile.reviseDays = nextRevise;
+    }
+    if (store.profile.generatedCycles) {
+      const nextCycles: Record<string, string> = {};
+      Object.entries(store.profile.generatedCycles).forEach(([k, v]) => {
+        if (!cleanDates.some((dk) => k.startsWith(`${dk}_`))) {
+          nextCycles[k] = v;
+        }
+      });
+      store.profile.generatedCycles = nextCycles;
+    }
+
+    saveStore(store);
+    return res.json({
+      ok: true,
+      deletedDateKeys: cleanDates,
+      trashedItems: newTrashedItems,
+      profile: store.profile,
+      lessons: store.lessons,
+      historyFiles: listDateHistoryFiles(store),
+      storageStats: getStorageStats(store),
+    });
+  });
+
   // 1e-2. RESTORE a deleted JSON file from the 1-Month Trash back into /previously_generated_data/ and Calendar
   app.post('/api/history-files/trash/:dateKey/restore', (req, res) => {
     const cleanDate = String(req.params.dateKey || '').replace(/[^0-9-]/g, '');
@@ -757,6 +946,50 @@ async function startServer() {
     return res.json({
       ok: true,
       purgedDateKey: cleanDate,
+      profile: store.profile,
+      historyFiles: listDateHistoryFiles(store),
+    });
+  });
+
+  // 1e-4. BATCH PERMANENTLY DELETE single, multiple, or ALL JSON files from Trash forever
+  app.post('/api/history-files/trash/purge-batch', (req, res) => {
+    const { dateKeys = [], purgeAll = false } = (req.body || {}) as {
+      dateKeys?: string[];
+      purgeAll?: boolean;
+    };
+    const currentTrash = pruneAndFormatTrashedHistoryFiles(
+      store.profile.trashedHistoryFiles
+    );
+    const targetDates = purgeAll
+      ? currentTrash.map((t) => t.dateKey)
+      : Array.from(
+          new Set(
+            (Array.isArray(dateKeys) ? dateKeys : []).map((d) =>
+              String(d || '').replace(/[^0-9-]/g, '')
+            )
+          )
+        ).filter(Boolean);
+
+    const targetSet = new Set(targetDates);
+    store.profile.trashedHistoryFiles = currentTrash.filter(
+      (t) => !targetSet.has(t.dateKey)
+    );
+
+    targetDates.forEach((cleanDate) => {
+      try {
+        const trashFilePath = path.resolve(TRASH_DATA_DIR, `${cleanDate}.json`);
+        if (fs.existsSync(trashFilePath)) {
+          fs.unlinkSync(trashFilePath);
+        }
+      } catch {
+        // Cleaned from store
+      }
+    });
+
+    saveStore(store);
+    return res.json({
+      ok: true,
+      purgedDateKeys: targetDates,
       profile: store.profile,
       historyFiles: listDateHistoryFiles(store),
     });
@@ -1641,11 +1874,38 @@ async function startServer() {
     });
   });
 
-  // 11. Reset All Progress to Zero (Fresh Local Journey Start)
-  app.post('/api/reset', (_req, res) => {
+  // 11. Reset Progress to Zero while keeping JSON files in /previously_generated_data/ intact
+  app.post('/api/reset', (req, res) => {
+    const clearFiles = req.query.clearFiles === 'true';
     const refreshHour = 4;
     const nowDateKey = getStudyCycleDateKey(new Date(), refreshHour);
     const nowWeekKey = getCurrentWeekKey(new Date(), refreshHour);
+
+    if (clearFiles) {
+      try {
+        if (fs.existsSync(PREVIOUS_DATA_DIR)) {
+          fs.readdirSync(PREVIOUS_DATA_DIR)
+            .filter((f) => f.endsWith('.json'))
+            .forEach((f) => fs.unlinkSync(path.resolve(PREVIOUS_DATA_DIR, f)));
+        }
+        if (fs.existsSync(TRASH_DATA_DIR)) {
+          fs.readdirSync(TRASH_DATA_DIR)
+            .filter((f) => f.endsWith('.json'))
+            .forEach((f) => fs.unlinkSync(path.resolve(TRASH_DATA_DIR, f)));
+        }
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+
+    // Preserve existing lessons/JSON files (with exercise scores reset) unless clearFiles=true
+    const preservedLessons: DailyLesson[] = clearFiles
+      ? []
+      : store.lessons.map((l) => ({
+          ...l,
+          scoreCorrect: null,
+        }));
+
     store = {
       activeCycleDateKey: nowDateKey,
       activeWeekKey: nowWeekKey,
@@ -1655,8 +1915,17 @@ async function startServer() {
         streakDays: 0,
         journeyStartDate: nowDateKey,
         generatedCycles: {},
+        reviseDays: {},
+        importedDates: clearFiles ? [] : store.profile.importedDates || [],
+        hiddenImportedDates: clearFiles ? [] : store.profile.hiddenImportedDates || [],
+        hideAllImportedInCalendar: clearFiles
+          ? false
+          : Boolean(store.profile.hideAllImportedInCalendar),
+        trashedHistoryFiles: clearFiles
+          ? []
+          : pruneAndFormatTrashedHistoryFiles(store.profile.trashedHistoryFiles),
       },
-      lessons: [],
+      lessons: preservedLessons,
       newsArticles: [...INITIAL_NEWS_ARTICLES],
       oneLineBriefs: [...INITIAL_ONE_LINE_BRIEFS],
       currentWeekPapers: [...INITIAL_CURRENT_WEEK_PAPERS].slice(0, 2),
@@ -1665,11 +1934,18 @@ async function startServer() {
       savedItems: [],
       pointsLedger: [],
     };
+
+    if (!clearFiles) {
+      store = hydrateStoreFromDiskHistoryFiles(store, true);
+    }
+
     saveStore(store);
     res.json({
       ...store,
+      historyFiles: listDateHistoryFiles(store),
       storageStats: getStorageStats(store),
-      notice: 'Reset all progress to zero. Your journey starts fresh today!',
+      notice:
+        'Reset progress to zero while keeping your saved JSON files in /previously_generated_data/ intact.',
     });
   });
 

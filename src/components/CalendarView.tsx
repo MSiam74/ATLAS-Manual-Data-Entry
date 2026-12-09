@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   ArrowRight,
+  ArrowLeft,
   Sparkles,
   Calendar as CalendarIcon,
   History,
@@ -25,6 +26,9 @@ import {
   Search,
   FolderArchive,
   ArrowUpRight,
+  X,
+  Table,
+  Code2,
 } from 'lucide-react';
 import {
   buildMonthCalendarGrid,
@@ -63,6 +67,28 @@ export interface DateHistoryFileSummary {
   reviseMode?: ReviseMode | null;
 }
 
+interface InspectedFileModalData {
+  dateKey: string;
+  fileName: string;
+  generatedDate: string;
+  cefrLevel: string;
+  vocab: {
+    word: string;
+    partOfSpeech: string;
+    bengaliMeaning?: string;
+    cefrTag: string;
+    definition: string;
+    example: string;
+  }[];
+  grammar: {
+    ruleTitle: string;
+    levelTag: string;
+    explanation: string;
+    example: string;
+  }[];
+  rawJsonText: string;
+}
+
 interface CalendarViewProps {
   profile: UserProfile;
   lessons: DailyLesson[];
@@ -73,6 +99,7 @@ interface CalendarViewProps {
   onBatchDeleteHistoryFiles?: (dateKeys: string[]) => Promise<void> | void;
   onRestoreTrashedFile?: (dateKey: string) => Promise<void> | void;
   onPurgeTrashedFile?: (dateKey: string) => Promise<void> | void;
+  onBatchPurgeTrashedFiles?: (dateKeys: string[], purgeAll?: boolean) => Promise<void> | void;
   onImportFolderAndSync?: (
     files: { fileName: string; rawContent: unknown }[],
     conflictStrategy: ImportConflictStrategy,
@@ -99,7 +126,7 @@ const MONTH_NAMES = [
   'December',
 ];
 
-// 2 rows in a 3-column grid = 6 cards shown initially before clicking "More"
+// 2 rows in a 3-column grid = 6 cards shown initially before clicking the option arrow
 const TWO_ROWS_JSON_CARD_LIMIT = 6;
 
 function shiftDateKeyByDays(baseDateKey: string, deltaDays: number): string {
@@ -122,6 +149,7 @@ export function CalendarView({
   onBatchDeleteHistoryFiles,
   onRestoreTrashedFile,
   onPurgeTrashedFile,
+  onBatchPurgeTrashedFiles,
   onImportFolderAndSync,
   onToggleHideImported,
   onOpenReviseForDate,
@@ -129,26 +157,127 @@ export function CalendarView({
 }: CalendarViewProps) {
   const todayKey = getStudyCycleDateKey(new Date(), profile.dailyRefreshHour ?? 4);
 
+  const visibleCalendarLessons = useMemo(
+    () => filterLessonsForCalendarWithHiddenImports(lessons, profile),
+    [lessons, profile]
+  );
+
+  // Derive date-named JSON files in /previously_generated_data/
+  const effectiveHistoryFiles: DateHistoryFileSummary[] = useMemo(() => {
+    if (historyFiles.length > 0) {
+      return [...historyFiles].sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+    }
+    const uniqueDates = Array.from(
+      new Set([
+        ...lessons.map((l) => l.dateKey).filter(Boolean),
+        ...Object.keys(profile.reviseDays || {}),
+      ])
+    ).sort((a, b) => b.localeCompare(a));
+
+    const importedSet = new Set(profile.importedDates || []);
+    const hiddenSet = new Set(profile.hiddenImportedDates || []);
+
+    return uniqueDates.map((dKey) => {
+      const agg = aggregateLessonsForDate(lessons, dKey, profile.cefrLevel);
+      const lessonsForDate = lessons.filter((l) => l.dateKey === dKey);
+      const isImported =
+        importedSet.has(dKey) || lessonsForDate.some((l) => Boolean(l.isImported));
+      const isHiddenFromCalendar =
+        Boolean(profile.hideAllImportedInCalendar && isImported) || hiddenSet.has(dKey);
+      const reviseRecord = profile.reviseDays?.[dKey] || null;
+      const generatedDate =
+        lessonsForDate[0]?.generatedDate || reviseRecord?.generatedDate || dKey;
+      const generatedAt =
+        lessonsForDate[0]?.generatedAt ||
+        reviseRecord?.generatedAt ||
+        new Date().toISOString();
+
+      return {
+        dateKey: dKey,
+        generatedDate,
+        generatedAt,
+        fileName: `${dKey}.json`,
+        folderPath: `/previously_generated_data/${dKey}.json`,
+        sizeKb: Number(
+          (
+            JSON.stringify({
+              dateKey: dKey,
+              generatedDate,
+              vocab: agg.allVocab,
+              grammar: agg.allGrammar,
+              earlierVocab: agg.earlierVocab,
+            }).length / 1024
+          ).toFixed(1)
+        ),
+        updatedAt: generatedAt,
+        cefrLevel: agg.latestLesson?.cefrLevel || profile.cefrLevel,
+        activeVocabCount: agg.allVocab.length,
+        activeGrammarCount: agg.allGrammar.length,
+        earlierVocabCount: agg.earlierVocab.length,
+        replacedBatchesCount: agg.previousLessons.length,
+        activeVocabWords: agg.allVocab.map((v) => v.word),
+        earlierVocabWords: agg.earlierVocab.map((v) => v.word),
+        isImported,
+        isHiddenFromCalendar,
+        isReviseDay: Boolean(reviseRecord),
+        reviseMode: reviseRecord?.mode || null,
+      };
+    });
+  }, [historyFiles, lessons, profile]);
+
+  // By default represent the latest JSON file from previously generated data
+  const latestJsonDateKey = useMemo(() => {
+    if (effectiveHistoryFiles.length > 0) {
+      return effectiveHistoryFiles[0].dateKey;
+    }
+    if (visibleCalendarLessons.length > 0) {
+      const sorted = [...visibleCalendarLessons].sort((a, b) =>
+        b.dateKey.localeCompare(a.dateKey)
+      );
+      return sorted[0].dateKey;
+    }
+    return todayKey;
+  }, [effectiveHistoryFiles, visibleCalendarLessons, todayKey]);
+
   const effectiveJourneyStart = useMemo(() => {
     const candidates = [
       profile.journeyStartDate || todayKey,
       ...lessons.map((l) => l.dateKey).filter(Boolean),
+      ...effectiveHistoryFiles.map((f) => f.dateKey).filter(Boolean),
       ...Object.keys(profile.reviseDays || {}),
     ].sort();
     return candidates[0] || todayKey;
-  }, [profile.journeyStartDate, lessons, profile.reviseDays, todayKey]);
+  }, [profile.journeyStartDate, lessons, effectiveHistoryFiles, profile.reviseDays, todayKey]);
 
-  const initialYear = Number(todayKey.split('-')[0]) || 2026;
-  const initialMonth = (Number(todayKey.split('-')[1]) || 12) - 1;
+  const initialYear = Number(latestJsonDateKey.split('-')[0]) || 2026;
+  const initialMonth = (Number(latestJsonDateKey.split('-')[1]) || 12) - 1;
   const [viewYear, setViewYear] = useState<number>(initialYear);
   const [viewMonth, setViewMonth] = useState<number>(initialMonth);
 
-  const [selectedDateKey, setSelectedDateKey] = useState<string>(todayKey);
+  const [selectedDateKey, setSelectedDateKey] = useState<string>(latestJsonDateKey);
+  const userManuallyPickedDateRef = useRef<boolean>(false);
+
+  // Keep default selection aligned with the latest JSON file when files load or change
+  useEffect(() => {
+    const selectedExistsInFiles =
+      effectiveHistoryFiles.some((f) => f.dateKey === selectedDateKey) ||
+      visibleCalendarLessons.some((l) => l.dateKey === selectedDateKey);
+
+    if (!userManuallyPickedDateRef.current || !selectedExistsInFiles) {
+      if (latestJsonDateKey && latestJsonDateKey !== selectedDateKey) {
+        setSelectedDateKey(latestJsonDateKey);
+        const [ly, lm] = latestJsonDateKey.split('-').map(Number);
+        if (ly && lm) {
+          setViewYear(ly);
+          setViewMonth(lm - 1);
+        }
+      }
+    }
+  }, [latestJsonDateKey, effectiveHistoryFiles, visibleCalendarLessons, selectedDateKey]);
+
   const [earlierCalendarExpanded, setEarlierCalendarExpanded] = useState<boolean>(false);
-  const [inspectedFileJson, setInspectedFileJson] = useState<{
-    dateKey: string;
-    content: string;
-  } | null>(null);
+  const [inspectedFileModal, setInspectedFileModal] = useState<InspectedFileModalData | null>(null);
+  const [showRawJsonInModal, setShowRawJsonInModal] = useState<boolean>(false);
 
   // Import Folder / JSON Files & Sync Studio state
   const [importPanelOpen, setImportPanelOpen] = useState<boolean>(false);
@@ -160,22 +289,21 @@ export function CalendarView({
   const [hideImportedOnSync, setHideImportedOnSync] = useState<boolean>(false);
   const [isSyncingImport, setIsSyncingImport] = useState<boolean>(false);
 
-  // JSON Section: 2-row initial limit + option arrow for vertical scroll & search + Export/Delete checkmark modes + 1-month Trash
+  // JSON Section: 2-row initial limit + option arrow for vertical scroll & search + Export/Delete Popup Modals + Trash exclusive view
   const [jsonMoreExpanded, setJsonMoreExpanded] = useState<boolean>(false);
   const [jsonSearchQuery, setJsonSearchQuery] = useState<string>('');
   const [selectionMode, setSelectionMode] = useState<'none' | 'export' | 'delete'>('none');
   const [selectedJsonDates, setSelectedJsonDates] = useState<Set<string>>(new Set());
   const [isExportingFolder, setIsExportingFolder] = useState<boolean>(false);
   const [isDeletingBatch, setIsDeletingBatch] = useState<boolean>(false);
+
+  // Trash exclusive view + batch permanent delete state
   const [trashPanelOpen, setTrashPanelOpen] = useState<boolean>(false);
+  const [selectedTrashDates, setSelectedTrashDates] = useState<Set<string>>(new Set());
+  const [isPurgingTrash, setIsPurgingTrash] = useState<boolean>(false);
 
   const folderInputRef = useRef<HTMLInputElement | null>(null);
   const filesInputRef = useRef<HTMLInputElement | null>(null);
-
-  const visibleCalendarLessons = useMemo(
-    () => filterLessonsForCalendarWithHiddenImports(lessons, profile),
-    [lessons, profile]
-  );
 
   const cells = useMemo(
     () =>
@@ -245,67 +373,6 @@ export function CalendarView({
   const hasScore = dayAgg.totalScoreCorrect !== null;
   const accuracyPct = dayAgg.accuracyPercent;
 
-  // Derive date-named JSON files in /previously_generated_data/
-  const effectiveHistoryFiles: DateHistoryFileSummary[] = useMemo(() => {
-    if (historyFiles.length > 0) return historyFiles;
-    const uniqueDates = Array.from(
-      new Set([
-        ...lessons.map((l) => l.dateKey).filter(Boolean),
-        ...Object.keys(profile.reviseDays || {}),
-      ])
-    ).sort((a, b) => b.localeCompare(a));
-
-    const importedSet = new Set(profile.importedDates || []);
-    const hiddenSet = new Set(profile.hiddenImportedDates || []);
-
-    return uniqueDates.map((dKey) => {
-      const agg = aggregateLessonsForDate(lessons, dKey, profile.cefrLevel);
-      const lessonsForDate = lessons.filter((l) => l.dateKey === dKey);
-      const isImported =
-        importedSet.has(dKey) || lessonsForDate.some((l) => Boolean(l.isImported));
-      const isHiddenFromCalendar =
-        Boolean(profile.hideAllImportedInCalendar && isImported) || hiddenSet.has(dKey);
-      const reviseRecord = profile.reviseDays?.[dKey] || null;
-      const generatedDate =
-        lessonsForDate[0]?.generatedDate || reviseRecord?.generatedDate || dKey;
-      const generatedAt =
-        lessonsForDate[0]?.generatedAt ||
-        reviseRecord?.generatedAt ||
-        new Date().toISOString();
-
-      return {
-        dateKey: dKey,
-        generatedDate,
-        generatedAt,
-        fileName: `${dKey}.json`,
-        folderPath: `/previously_generated_data/${dKey}.json`,
-        sizeKb: Number(
-          (
-            JSON.stringify({
-              dateKey: dKey,
-              generatedDate,
-              vocab: agg.allVocab,
-              grammar: agg.allGrammar,
-              earlierVocab: agg.earlierVocab,
-            }).length / 1024
-          ).toFixed(1)
-        ),
-        updatedAt: generatedAt,
-        cefrLevel: agg.latestLesson?.cefrLevel || profile.cefrLevel,
-        activeVocabCount: agg.allVocab.length,
-        activeGrammarCount: agg.allGrammar.length,
-        earlierVocabCount: agg.earlierVocab.length,
-        replacedBatchesCount: agg.previousLessons.length,
-        activeVocabWords: agg.allVocab.map((v) => v.word),
-        earlierVocabWords: agg.earlierVocab.map((v) => v.word),
-        isImported,
-        isHiddenFromCalendar,
-        isReviseDay: Boolean(reviseRecord),
-        reviseMode: reviseRecord?.mode || null,
-      };
-    });
-  }, [historyFiles, lessons, profile]);
-
   // Filter JSON files by search query when "More" is expanded
   const filteredHistoryFiles = useMemo(() => {
     const q = jsonSearchQuery.trim().toLowerCase();
@@ -361,8 +428,10 @@ export function CalendarView({
   };
 
   const handleJumpToday = () => {
-    setViewYear(initialYear);
-    setViewMonth(initialMonth);
+    const [ty, tm] = todayKey.split('-').map(Number);
+    setViewYear(ty || 2026);
+    setViewMonth((tm || 12) - 1);
+    userManuallyPickedDateRef.current = true;
     setSelectedDateKey(todayKey);
   };
 
@@ -471,17 +540,24 @@ export function CalendarView({
         conflictStrategy,
         hideImportedOnSync
       );
-      const firstImportedDate = stagedImportFiles[0]?.dateHint;
-      if (firstImportedDate && /^\d{4}-\d{2}-\d{2}$/.test(firstImportedDate)) {
-        const [iy, im] = firstImportedDate.split('-').map(Number);
+      // Select the latest imported date by default
+      const sortedDates = stagedImportFiles
+        .map((f) => f.dateHint)
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort((a, b) => b.localeCompare(a));
+      const latestImported = sortedDates[0];
+      if (latestImported) {
+        const [iy, im] = latestImported.split('-').map(Number);
         if (iy && im) {
           setViewYear(iy);
           setViewMonth(im - 1);
         }
-        setSelectedDateKey(firstImportedDate);
+        userManuallyPickedDateRef.current = false;
+        setSelectedDateKey(latestImported);
       }
       setStagedImportFiles([]);
       setImportPanelOpen(false);
+      setTrashPanelOpen(false);
     } finally {
       setIsSyncingImport(false);
     }
@@ -524,13 +600,74 @@ export function CalendarView({
     );
   };
 
+  // Open a clean Popup Modal showing Vocabulary, Grammar, and Examples in concise table format
   const handleInspectDateFile = async (dateKey: string) => {
-    if (inspectedFileJson?.dateKey === dateKey) {
-      setInspectedFileJson(null);
+    if (inspectedFileModal?.dateKey === dateKey) {
+      setInspectedFileModal(null);
       return;
     }
-    const content = await buildJsonContentForDate(dateKey);
-    setInspectedFileJson({ dateKey, content });
+
+    userManuallyPickedDateRef.current = true;
+    setSelectedDateKey(dateKey);
+    const [fy, fm] = dateKey.split('-').map(Number);
+    if (fy && fm) {
+      setViewYear(fy);
+      setViewMonth(fm - 1);
+    }
+
+    const rawJsonText = await buildJsonContentForDate(dateKey);
+    const agg = aggregateLessonsForDate(lessons, dateKey, profile.cefrLevel);
+    const matchingFile = effectiveHistoryFiles.find((f) => f.dateKey === dateKey);
+
+    let parsedVocab = agg.allVocab;
+    let parsedGrammar = agg.allGrammar;
+    let parsedCefr: string =
+      matchingFile?.cefrLevel || agg.latestLesson?.cefrLevel || profile.cefrLevel;
+    let parsedGenDate: string = matchingFile?.generatedDate || dateKey;
+
+    try {
+      const parsedObj = JSON.parse(rawJsonText);
+      if (parsedObj.cefrLevel) parsedCefr = parsedObj.cefrLevel;
+      if (parsedObj.generatedDate) parsedGenDate = parsedObj.generatedDate;
+      if (Array.isArray(parsedObj.activeData?.vocab) && parsedObj.activeData.vocab.length > 0) {
+        parsedVocab = parsedObj.activeData.vocab;
+      }
+      if (
+        Array.isArray(parsedObj.activeData?.grammar) &&
+        parsedObj.activeData.grammar.length > 0
+      ) {
+        parsedGrammar = parsedObj.activeData.grammar;
+      }
+    } catch {
+      // Use aggregated lesson data
+    }
+
+    setShowRawJsonInModal(false);
+    setInspectedFileModal({
+      dateKey,
+      fileName: `${dateKey}.json`,
+      generatedDate: parsedGenDate,
+      cefrLevel: parsedCefr,
+      vocab: parsedVocab.map((v: any) => ({
+        word: v.word || '',
+        partOfSpeech: v.partOfSpeech || 'Word',
+        bengaliMeaning: v.bengaliMeaning || '',
+        cefrTag: v.cefrTag || parsedCefr,
+        definition: v.definition || '',
+        example:
+          (Array.isArray(v.examples) && v.examples[0]) ||
+          v.example ||
+          v.collocations?.[0] ||
+          '',
+      })),
+      grammar: parsedGrammar.map((g: any) => ({
+        ruleTitle: g.ruleTitle || '',
+        levelTag: (g.levelTag || parsedCefr).replace(' Level', ''),
+        explanation: g.structureFormula || g.explanation || '',
+        example: (Array.isArray(g.examples) && g.examples[0]) || g.example || '',
+      })),
+      rawJsonText,
+    });
   };
 
   const toggleSelectJsonDate = (dateKey: string) => {
@@ -546,8 +683,8 @@ export function CalendarView({
   };
 
   const allTargetDateKeys = useMemo(
-    () => filteredHistoryFiles.map((f) => f.dateKey),
-    [filteredHistoryFiles]
+    () => effectiveHistoryFiles.map((f) => f.dateKey),
+    [effectiveHistoryFiles]
   );
 
   const isAllSelected =
@@ -619,9 +756,62 @@ export function CalendarView({
       }
       setSelectedJsonDates(new Set());
       setSelectionMode('none');
+      userManuallyPickedDateRef.current = false;
       setTrashPanelOpen(true);
     } finally {
       setIsDeletingBatch(false);
+    }
+  };
+
+  // Trash selection & permanent deletion ("Delete Forever" for single, multiple, or All trashed files)
+  const toggleSelectTrashDate = (dateKey: string) => {
+    setSelectedTrashDates((prev) => {
+      const next = new Set(prev);
+      if (next.has(dateKey)) {
+        next.delete(dateKey);
+      } else {
+        next.add(dateKey);
+      }
+      return next;
+    });
+  };
+
+  const allTrashedDateKeys = useMemo(
+    () => trashedFiles.map((t) => t.dateKey),
+    [trashedFiles]
+  );
+
+  const isAllTrashSelected =
+    allTrashedDateKeys.length > 0 &&
+    allTrashedDateKeys.every((dKey) => selectedTrashDates.has(dKey));
+
+  const handleToggleSelectAllTrash = () => {
+    if (isAllTrashSelected) {
+      setSelectedTrashDates(new Set());
+    } else {
+      setSelectedTrashDates(new Set(allTrashedDateKeys));
+    }
+  };
+
+  const handlePermanentDeleteTrash = async (targetDates: string[], purgeAll = false) => {
+    const dates = purgeAll ? allTrashedDateKeys : targetDates;
+    if (dates.length === 0) return;
+    setIsPurgingTrash(true);
+    try {
+      if (onBatchPurgeTrashedFiles) {
+        await onBatchPurgeTrashedFiles(dates, purgeAll);
+      } else if (onPurgeTrashedFile) {
+        for (const dk of dates) {
+          await onPurgeTrashedFile(dk);
+        }
+      }
+      setSelectedTrashDates((prev) => {
+        const next = new Set(prev);
+        dates.forEach((d) => next.delete(d));
+        return next;
+      });
+    } finally {
+      setIsPurgingTrash(false);
     }
   };
 
@@ -814,7 +1004,10 @@ export function CalendarView({
                 key={cell.dateKey}
                 type="button"
                 disabled={!isSelectable}
-                onClick={() => setSelectedDateKey(cell.dateKey)}
+                onClick={() => {
+                  userManuallyPickedDateRef.current = true;
+                  setSelectedDateKey(cell.dateKey);
+                }}
                 aria-label={`Calendar date ${cell.dateKey}`}
                 data-testid={`calendar-cell-${cell.dateKey}`}
                 className={`h-16 rounded-xl border p-2.5 text-left transition flex flex-col justify-between ${
@@ -868,19 +1061,28 @@ export function CalendarView({
         </div>
       </section>
 
-      {/* Selected Date Summary */}
+      {/* Selected Date Summary (Defaults to Latest JSON File from /previously_generated_data/) */}
       <section
         aria-label="Selected Date Details"
+        data-testid="calendar-selected-date-section"
         className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111317] p-5 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-bold font-mono-tabular text-zinc-900 dark:text-zinc-100">
+            <h2
+              data-testid="calendar-selected-date-heading"
+              className="text-sm font-bold font-mono-tabular text-zinc-900 dark:text-zinc-100"
+            >
               {selectedDateKey}
             </h2>
             <span className="text-xs font-mono-tabular text-zinc-500">
               (/previously_generated_data/{selectedDateKey}.json)
             </span>
+            {selectedDateKey === latestJsonDateKey && effectiveHistoryFiles.length > 0 && (
+              <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px] font-mono-tabular font-semibold">
+                LATEST JSON
+              </span>
+            )}
             {activeLesson?.generatedDate && (
               <span className="text-xs font-mono-tabular text-zinc-500">
                 · Generated: {activeLesson.generatedDate}
@@ -898,6 +1100,14 @@ export function CalendarView({
 
           {activeLesson ? (
             <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => handleInspectDateFile(selectedDateKey)}
+                className="text-xs font-semibold text-zinc-600 dark:text-zinc-300 hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <Table className="w-3.5 h-3.5 text-emerald-500" />
+                <span>View Table</span>
+              </button>
               <button
                 type="button"
                 onClick={() => onNavigate('academy')}
@@ -1138,7 +1348,7 @@ export function CalendarView({
         )}
       </section>
 
-      {/* Local Project Folder Archive (/previously_generated_data/<YYYY-MM-DD>.json) — 2-Row Initial Display + Arrow Vertical Scroll + Export/Delete Check Modes + 1-Month Trash */}
+      {/* Local Project Folder Archive (/previously_generated_data/<YYYY-MM-DD>.json) */}
       <section
         aria-label="Local Project Date Folder Archive"
         data-testid="project-history-folder-card"
@@ -1153,13 +1363,13 @@ export function CalendarView({
               </code>
             </h2>
             <span className="text-xs font-mono-tabular text-zinc-500">
-              ({effectiveHistoryFiles.length} JSON)
+              ({trashPanelOpen ? `${trashedFiles.length} Trashed` : `${effectiveHistoryFiles.length} JSON`})
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Global Hide/Show Imported Data from Calendar Toggle */}
-            {onToggleHideImported && (
+            {onToggleHideImported && !trashPanelOpen && (
               <button
                 type="button"
                 data-testid="calendar-toggle-hide-all-imported-btn"
@@ -1192,14 +1402,17 @@ export function CalendarView({
             <button
               type="button"
               data-testid="calendar-toggle-import-panel-btn"
-              onClick={() => setImportPanelOpen((prev) => !prev)}
+              onClick={() => {
+                setTrashPanelOpen(false);
+                setImportPanelOpen((prev) => !prev);
+              }}
               className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 transition flex items-center gap-1.5 cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Import</span>
             </button>
 
-            {/* Export Mode Toggle (Beside Import — enables checkmarks & "All" checkbox) */}
+            {/* Export Popup Window Trigger (Beside Import) */}
             <button
               type="button"
               data-testid="calendar-export-mode-btn"
@@ -1215,7 +1428,7 @@ export function CalendarView({
               <span>Export</span>
             </button>
 
-            {/* Delete Mode Toggle (Beside Import & Export — enables checkmarks & "All" checkbox) */}
+            {/* Delete Popup Window Trigger (Beside Import & Export) */}
             <button
               type="button"
               data-testid="calendar-delete-mode-btn"
@@ -1231,11 +1444,14 @@ export function CalendarView({
               <span>Delete</span>
             </button>
 
-            {/* 1-Month Trash Toggle in Calendar Section */}
+            {/* 1-Month Trash Toggle in Calendar Section (Pressing Trash shows ONLY trashed files) */}
             <button
               type="button"
               data-testid="calendar-trash-toggle-btn"
-              onClick={() => setTrashPanelOpen((prev) => !prev)}
+              onClick={() => {
+                setImportPanelOpen(false);
+                setTrashPanelOpen((prev) => !prev);
+              }}
               className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer ${
                 trashPanelOpen
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
@@ -1247,161 +1463,6 @@ export function CalendarView({
             </button>
           </div>
         </div>
-
-        {/* Export / Delete Checkmark Action Bar with "All" Checkbox */}
-        {selectionMode !== 'none' && (
-          <div
-            data-testid="calendar-selection-action-bar"
-            className={`rounded-xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs ${
-              selectionMode === 'delete'
-                ? 'border-red-500/40 bg-red-500/10'
-                : 'border-emerald-500/40 bg-emerald-500/10'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2 font-bold text-zinc-900 dark:text-zinc-100 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  data-testid="calendar-select-all-checkbox"
-                  checked={isAllSelected}
-                  onChange={handleToggleSelectAll}
-                  className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                />
-                <span>All</span>
-              </label>
-              <span className="text-zinc-600 dark:text-zinc-300 font-mono-tabular">
-                {selectedJsonDates.size}/{allTargetDateKeys.length} selected
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {selectionMode === 'export' ? (
-                <button
-                  type="button"
-                  data-testid="export-selected-json-btn"
-                  disabled={isExportingFolder || selectedJsonDates.size === 0}
-                  onClick={() =>
-                    handleExportFolderBundle(
-                      Array.from(selectedJsonDates),
-                      isAllSelected ? 'all' : 'selected'
-                    )
-                  }
-                  className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <FolderArchive className="w-3.5 h-3.5" />
-                  <span>
-                    {isExportingFolder
-                      ? 'Exporting...'
-                      : `Export Folder (${selectedJsonDates.size})`}
-                  </span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  data-testid="calendar-confirm-delete-btn"
-                  disabled={isDeletingBatch || selectedJsonDates.size === 0}
-                  onClick={handleConfirmBatchDelete}
-                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>
-                    {isDeletingBatch
-                      ? 'Deleting...'
-                      : `Move to Trash (${selectedJsonDates.size})`}
-                  </span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                data-testid="calendar-cancel-selection-btn"
-                onClick={() => {
-                  setSelectionMode('none');
-                  setSelectedJsonDates(new Set());
-                }}
-                className="px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Collapsible 1-Month Trash Section inside Calendar */}
-        {trashPanelOpen && (
-          <div
-            data-testid="calendar-trash-section"
-            className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3 text-xs"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 font-bold text-zinc-900 dark:text-zinc-100">
-                <Trash2 className="w-3.5 h-3.5 text-amber-500" />
-                <span>Trash · 1-Month Retention ({trashedFiles.length})</span>
-              </div>
-              <span className="text-[11px] font-mono-tabular text-zinc-500">
-                Auto-deletes after 30 days
-              </span>
-            </div>
-
-            {trashedFiles.length === 0 ? (
-              <div className="py-4 text-center text-zinc-500">
-                Trash is empty. Deleted JSON files stay here for 1 month (30 days).
-              </div>
-            ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-60 overflow-y-auto pr-1">
-                {trashedFiles.map((item) => (
-                  <div
-                    key={item.dateKey}
-                    data-testid={`trashed-file-card-${item.dateKey}`}
-                    className="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111317] p-3 flex flex-col justify-between gap-2"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono-tabular font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                          <FileJson className="w-3.5 h-3.5 text-amber-500" />
-                          <span>{item.fileName}</span>
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-semibold">
-                          {item.daysRemaining}d left
-                        </span>
-                      </div>
-                      <p className="text-[11px] font-mono-tabular text-zinc-500">
-                        Generated: {item.generatedDate} · {item.activeVocabCount}V ·{' '}
-                        {item.activeGrammarCount}G
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 pt-1">
-                      {onRestoreTrashedFile && (
-                        <button
-                          type="button"
-                          data-testid={`restore-trashed-file-${item.dateKey}`}
-                          onClick={() => onRestoreTrashedFile(item.dateKey)}
-                          className="flex-1 py-1 px-2 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition flex items-center justify-center gap-1 cursor-pointer"
-                        >
-                          <ArrowUpRight className="w-3 h-3" />
-                          <span>Restore</span>
-                        </button>
-                      )}
-                      {onPurgeTrashedFile && (
-                        <button
-                          type="button"
-                          data-testid={`purge-trashed-file-${item.dateKey}`}
-                          onClick={() => onPurgeTrashedFile(item.dateKey)}
-                          title="Delete permanently"
-                          aria-label={`Permanently delete ${item.fileName}`}
-                          className="py-1 px-2 rounded-md border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
 
         {/* Collapsible Import Folder / JSON Files & Sync to Calendar Studio */}
         {importPanelOpen && (
@@ -1536,230 +1597,656 @@ export function CalendarView({
           </div>
         )}
 
-        {/* Search Input inside the JSON Section (Revealed when pressing the option arrow) */}
-        {jsonMoreExpanded && (
+        {/* EXCLUSIVE TRASH VIEW: When Trash is pressed, ONLY show trashed files (hide non-deleted JSON files) */}
+        {trashPanelOpen ? (
           <div
-            data-testid="json-section-search-bar"
-            className="flex items-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2"
+            data-testid="calendar-trash-section"
+            className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3 text-xs"
           >
-            <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-            <input
-              type="text"
-              data-testid="json-section-search-input"
-              value={jsonSearchQuery}
-              onChange={(e) => setJsonSearchQuery(e.target.value)}
-              placeholder="Search JSON files by date (YYYY-MM-DD), level, or vocab word..."
-              className="w-full bg-transparent text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
-            />
-            {jsonSearchQuery && (
-              <button
-                type="button"
-                onClick={() => setJsonSearchQuery('')}
-                className="text-[11px] text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-        )}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-amber-500/20">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="calendar-trash-back-btn"
+                  onClick={() => setTrashPanelOpen(false)}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center gap-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3 h-3" />
+                  <span>Back to JSON Files</span>
+                </button>
+                <div className="flex items-center gap-1.5 font-bold text-zinc-900 dark:text-zinc-100">
+                  <Trash2 className="w-3.5 h-3.5 text-amber-500" />
+                  <span>Trash · 1-Month Retention ({trashedFiles.length})</span>
+                </div>
+              </div>
 
-        {/* Date-Named JSON File Cards in /previously_generated_data/ (2 rows initially, or vertical-scroll container when option arrow is clicked) */}
-        {displayedHistoryFiles.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center text-xs text-zinc-500">
-            No JSON files found.
-          </div>
-        ) : (
-          <div
-            data-testid="json-files-scroll-container"
-            className={
-              jsonMoreExpanded
-                ? 'max-h-[268px] overflow-y-auto pr-1.5 scroll-smooth'
-                : ''
-            }
-          >
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {displayedHistoryFiles.map((file) => {
-                const isImported =
-                  Boolean(file.isImported) ||
-                  (profile.importedDates || []).includes(file.dateKey);
-                const isHidden =
-                  Boolean(file.isHiddenFromCalendar) ||
-                  (profile.hiddenImportedDates || []).includes(file.dateKey) ||
-                  (Boolean(profile.hideAllImportedInCalendar) && isImported);
-                const isRevise =
-                  Boolean(file.isReviseDay) || Boolean(profile.reviseDays?.[file.dateKey]);
-                const displayGeneratedDate = file.generatedDate || file.dateKey;
-                const isChecked = selectedJsonDates.has(file.dateKey);
+              {trashedFiles.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 font-bold text-zinc-900 dark:text-zinc-100 cursor-pointer select-none px-2 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900">
+                    <input
+                      type="checkbox"
+                      data-testid="trash-select-all-checkbox"
+                      checked={isAllTrashSelected}
+                      onChange={handleToggleSelectAllTrash}
+                      className="rounded border-zinc-300 text-red-600 focus:ring-red-500 cursor-pointer"
+                    />
+                    <span>All ({selectedTrashDates.size}/{trashedFiles.length})</span>
+                  </label>
 
-                return (
-                  <div
-                    key={file.dateKey}
-                    data-testid={`history-file-card-${file.dateKey}`}
-                    className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 text-xs transition ${
-                      isChecked
-                        ? selectionMode === 'delete'
-                          ? 'border-red-500 bg-red-500/5'
-                          : 'border-emerald-500 bg-emerald-500/5'
-                        : isHidden
-                        ? 'border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/40 dark:bg-zinc-900/30 opacity-75'
-                        : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50'
-                    }`}
+                  <button
+                    type="button"
+                    data-testid="trash-delete-selected-forever-btn"
+                    disabled={isPurgingTrash || selectedTrashDates.size === 0}
+                    onClick={() =>
+                      handlePermanentDeleteTrash(Array.from(selectedTrashDates), false)
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition flex items-center gap-1 cursor-pointer disabled:opacity-45"
                   >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          {selectionMode !== 'none' && (
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Forever ({selectedTrashDates.size})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="trash-delete-all-forever-btn"
+                    disabled={isPurgingTrash}
+                    onClick={() => handlePermanentDeleteTrash(allTrashedDateKeys, true)}
+                    className="px-2.5 py-1 rounded-lg border border-red-500/40 bg-red-500/15 text-red-700 dark:text-red-300 font-semibold hover:bg-red-500/25 transition flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Empty All Trash</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {trashedFiles.length === 0 ? (
+              <div className="py-6 text-center text-zinc-500">
+                Trash is empty. Deleted JSON files stay here for 1 month (30 days) before permanent removal.
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1">
+                {trashedFiles.map((item) => {
+                  const isTrashChecked = selectedTrashDates.has(item.dateKey);
+                  return (
+                    <div
+                      key={item.dateKey}
+                      data-testid={`trashed-file-card-${item.dateKey}`}
+                      className={`rounded-lg border p-3 flex flex-col justify-between gap-2 transition ${
+                        isTrashChecked
+                          ? 'border-red-500 bg-red-500/5'
+                          : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111317]'
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <label className="font-mono-tabular font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5 cursor-pointer select-none">
                             <input
                               type="checkbox"
-                              data-testid={`select-json-file-${file.dateKey}`}
-                              checked={isChecked}
-                              onChange={() => toggleSelectJsonDate(file.dateKey)}
-                              aria-label={`Select ${file.fileName}`}
-                              className={`rounded border-zinc-300 cursor-pointer ${
-                                selectionMode === 'delete'
-                                  ? 'text-red-600 focus:ring-red-500'
-                                  : 'text-emerald-600 focus:ring-emerald-500'
-                              }`}
+                              data-testid={`select-trashed-file-${item.dateKey}`}
+                              checked={isTrashChecked}
+                              onChange={() => toggleSelectTrashDate(item.dateKey)}
+                              className="rounded border-zinc-300 text-red-600 focus:ring-red-500 cursor-pointer"
                             />
-                          )}
+                            <FileJson className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <span>{item.fileName}</span>
+                          </label>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-semibold">
+                            {item.daysRemaining}d left
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-mono-tabular text-zinc-500">
+                          Generated: {item.generatedDate} · {item.activeVocabCount}V ·{' '}
+                          {item.activeGrammarCount}G
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 pt-1">
+                        {onRestoreTrashedFile && (
                           <button
                             type="button"
-                            onClick={() => {
-                              if (selectionMode !== 'none') {
-                                toggleSelectJsonDate(file.dateKey);
-                                return;
-                              }
-                              const [fy, fm] = file.dateKey.split('-').map(Number);
-                              if (fy && fm) {
-                                setViewYear(fy);
-                                setViewMonth(fm - 1);
-                              }
-                              setSelectedDateKey(file.dateKey);
-                            }}
-                            className="font-mono-tabular font-bold text-zinc-900 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1.5 cursor-pointer"
+                            data-testid={`restore-trashed-file-${item.dateKey}`}
+                            onClick={() => onRestoreTrashedFile(item.dateKey)}
+                            className="flex-1 py-1 px-2 rounded-md bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition flex items-center justify-center gap-1 cursor-pointer"
                           >
-                            <FileJson className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                            <span>{file.fileName}</span>
+                            <ArrowUpRight className="w-3 h-3" />
+                            <span>Restore</span>
                           </button>
-                        </div>
-                        <span className="font-mono-tabular text-[11px] text-zinc-500">
-                          {file.cefrLevel} · {file.sizeKb} KB
-                        </span>
-                      </div>
-
-                      <p
-                        data-testid={`history-file-generated-date-${file.dateKey}`}
-                        className="text-[11px] font-mono-tabular text-zinc-600 dark:text-zinc-300"
-                      >
-                        Generated: <strong className="font-semibold">{displayGeneratedDate}</strong>
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                          {file.activeVocabCount}V · {file.activeGrammarCount}G
-                        </span>
-
-                        {isImported && (
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono-tabular text-[10px] font-semibold">
-                            IMP
-                          </span>
                         )}
-                        {isHidden && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-semibold">
-                            HIDDEN
-                          </span>
-                        )}
-                        {isRevise && (
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-mono-tabular text-[10px] font-semibold">
-                            REVISE
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 pt-1">
-                      <button
-                        type="button"
-                        data-testid={`inspect-history-file-${file.dateKey}`}
-                        onClick={() => handleInspectDateFile(file.dateKey)}
-                        className="flex-1 py-1 px-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-center gap-1 cursor-pointer"
-                      >
-                        <Eye className="w-3 h-3" />
-                        <span>
-                          {inspectedFileJson?.dateKey === file.dateKey ? 'Close' : 'View'}
-                        </span>
-                      </button>
-
-                      {isImported && onToggleHideImported && (
                         <button
                           type="button"
-                          data-testid={`toggle-hide-imported-${file.dateKey}`}
-                          onClick={() => onToggleHideImported({ dateKey: file.dateKey })}
-                          title={isHidden ? 'Show on Calendar' : 'Hide from Calendar'}
-                          className="py-1 px-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-center cursor-pointer"
+                          data-testid={`purge-trashed-file-${item.dateKey}`}
+                          onClick={() => handlePermanentDeleteTrash([item.dateKey], false)}
+                          title="Delete permanently forever"
+                          aria-label={`Permanently delete ${item.fileName}`}
+                          className="py-1 px-2 rounded-md border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 hover:bg-red-500/20 transition flex items-center gap-1 font-semibold cursor-pointer"
                         >
-                          {isHidden ? (
-                            <Eye className="w-3.5 h-3.5 text-amber-500" />
-                          ) : (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          )}
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete Forever</span>
                         </button>
-                      )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Search Input inside the JSON Section (Revealed when pressing the option arrow) */}
+            {jsonMoreExpanded && (
+              <div
+                data-testid="json-section-search-bar"
+                className="flex items-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2"
+              >
+                <Search className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                <input
+                  type="text"
+                  data-testid="json-section-search-input"
+                  value={jsonSearchQuery}
+                  onChange={(e) => setJsonSearchQuery(e.target.value)}
+                  placeholder="Search JSON files by date (YYYY-MM-DD), level, or vocab word..."
+                  className="w-full bg-transparent text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none"
+                />
+                {jsonSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setJsonSearchQuery('')}
+                    className="text-[11px] text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Date-Named JSON File Cards in /previously_generated_data/ (2 rows initially, or vertical-scroll container when option arrow is clicked) */}
+            {displayedHistoryFiles.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 dark:border-zinc-800 p-6 text-center text-xs text-zinc-500">
+                No JSON files found.
+              </div>
+            ) : (
+              <div
+                data-testid="json-files-scroll-container"
+                className={
+                  jsonMoreExpanded
+                    ? 'max-h-[268px] overflow-y-auto pr-1.5 scroll-smooth'
+                    : ''
+                }
+              >
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {displayedHistoryFiles.map((file, idx) => {
+                    const isImported =
+                      Boolean(file.isImported) ||
+                      (profile.importedDates || []).includes(file.dateKey);
+                    const isHidden =
+                      Boolean(file.isHiddenFromCalendar) ||
+                      (profile.hiddenImportedDates || []).includes(file.dateKey) ||
+                      (Boolean(profile.hideAllImportedInCalendar) && isImported);
+                    const isRevise =
+                      Boolean(file.isReviseDay) || Boolean(profile.reviseDays?.[file.dateKey]);
+                    const displayGeneratedDate = file.generatedDate || file.dateKey;
+                    const isLatestFile = idx === 0 && file.dateKey === latestJsonDateKey;
+
+                    return (
+                      <div
+                        key={file.dateKey}
+                        data-testid={`history-file-card-${file.dateKey}`}
+                        className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2.5 text-xs transition ${
+                          selectedDateKey === file.dateKey
+                            ? 'border-emerald-500/60 bg-emerald-500/5'
+                            : isHidden
+                            ? 'border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/40 dark:bg-zinc-900/30 opacity-75'
+                            : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50'
+                        }`}
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const [fy, fm] = file.dateKey.split('-').map(Number);
+                                if (fy && fm) {
+                                  setViewYear(fy);
+                                  setViewMonth(fm - 1);
+                                }
+                                userManuallyPickedDateRef.current = true;
+                                setSelectedDateKey(file.dateKey);
+                              }}
+                              className="font-mono-tabular font-bold text-zinc-900 dark:text-zinc-100 hover:text-emerald-600 dark:hover:text-emerald-400 flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <FileJson className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                              <span>{file.fileName}</span>
+                            </button>
+                            <span className="font-mono-tabular text-[11px] text-zinc-500">
+                              {file.cefrLevel} · {file.sizeKb} KB
+                            </span>
+                          </div>
+
+                          <p
+                            data-testid={`history-file-generated-date-${file.dateKey}`}
+                            className="text-[11px] font-mono-tabular text-zinc-600 dark:text-zinc-300"
+                          >
+                            Generated: <strong className="font-semibold">{displayGeneratedDate}</strong>
+                          </p>
+
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                              {file.activeVocabCount}V · {file.activeGrammarCount}G
+                            </span>
+
+                            {isLatestFile && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-mono-tabular text-[10px] font-semibold">
+                                LATEST
+                              </span>
+                            )}
+                            {isImported && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono-tabular text-[10px] font-semibold">
+                                IMP
+                              </span>
+                            )}
+                            {isHidden && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-mono-tabular text-[10px] font-semibold">
+                                HIDDEN
+                              </span>
+                            )}
+                            {isRevise && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-mono-tabular text-[10px] font-semibold">
+                                REVISE
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <button
+                            type="button"
+                            data-testid={`inspect-history-file-${file.dateKey}`}
+                            onClick={() => handleInspectDateFile(file.dateKey)}
+                            className="flex-1 py-1 px-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-center gap-1 cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>View</span>
+                          </button>
+
+                          {isImported && onToggleHideImported && (
+                            <button
+                              type="button"
+                              data-testid={`toggle-hide-imported-${file.dateKey}`}
+                              onClick={() => onToggleHideImported({ dateKey: file.dateKey })}
+                              title={isHidden ? 'Show on Calendar' : 'Hide from Calendar'}
+                              className="py-1 px-2 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center justify-center cursor-pointer"
+                            >
+                              {isHidden ? (
+                                <Eye className="w-3.5 h-3.5 text-amber-500" />
+                              ) : (
+                                <EyeOff className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Option Arrow to View More in Vertical Scroll & Open JSON Search */}
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                data-testid="json-section-more-btn"
+                aria-label={
+                  jsonMoreExpanded ? 'Collapse to 2 rows' : 'Expand more JSON files to scroll'
+                }
+                title={
+                  jsonMoreExpanded
+                    ? 'Collapse to 2 rows'
+                    : 'View more JSON files (vertical scroll & search)'
+                }
+                onClick={() => setJsonMoreExpanded((prev) => !prev)}
+                className="px-4 py-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 cursor-pointer"
+              >
+                {jsonMoreExpanded ? (
+                  <ChevronUp className="w-4 h-4" />
+                ) : (
+                  <ChevronDown className="w-4 h-4" />
+                )}
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* POPUP WINDOW 1: JSON File Data Viewer (Concise Vocab, Grammar & Examples Tables) */}
+      {inspectedFileModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="inspected-history-file-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
+          <div className="w-full max-w-4xl max-h-[85vh] rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111317] shadow-2xl flex flex-col overflow-hidden">
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <FileJson className="w-4 h-4 text-emerald-500" />
+                <h3 className="text-sm font-bold font-mono-tabular text-zinc-900 dark:text-zinc-100">
+                  {inspectedFileModal.fileName}
+                </h3>
+                <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-mono-tabular font-semibold">
+                  {inspectedFileModal.cefrLevel}
+                </span>
+                <span className="text-xs font-mono-tabular text-zinc-500">
+                  Generated: {inspectedFileModal.generatedDate} · {inspectedFileModal.vocab.length}V ·{' '}
+                  {inspectedFileModal.grammar.length}G
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="toggle-json-modal-raw-btn"
+                  onClick={() => setShowRawJsonInModal((prev) => !prev)}
+                  className="px-2.5 py-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center gap-1 cursor-pointer"
+                >
+                  {showRawJsonInModal ? (
+                    <>
+                      <Table className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>Table View</span>
+                    </>
+                  ) : (
+                    <>
+                      <Code2 className="w-3.5 h-3.5 text-zinc-500" />
+                      <span>Raw JSON</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="close-inspected-file-modal-btn"
+                  onClick={() => setInspectedFileModal(null)}
+                  className="p-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                  aria-label="Close JSON file preview"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Body: Short & Concise Vocab + Grammar Tables */}
+            <div className="p-5 overflow-y-auto space-y-5 text-xs">
+              {showRawJsonInModal ? (
+                <pre className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-[#0B0C0E] p-3.5 text-[11px] font-mono-tabular text-zinc-800 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
+                  {inspectedFileModal.rawJsonText}
+                </pre>
+              ) : (
+                <>
+                  {/* Vocabulary Table */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Vocabulary ({inspectedFileModal.vocab.length})
+                    </h4>
+                    <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
+                      <table
+                        data-testid="json-modal-vocab-table"
+                        className="w-full text-left border-collapse"
+                      >
+                        <thead>
+                          <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+                            <th className="py-2 px-3 w-1/4">Vocab</th>
+                            <th className="py-2 px-3 w-1/3">Definition</th>
+                            <th className="py-2 px-3">Example</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+                          {inspectedFileModal.vocab.map((v, i) => (
+                            <tr
+                              key={`${v.word}-${i}`}
+                              className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40"
+                            >
+                              <td className="py-2 px-3 align-top font-semibold text-zinc-900 dark:text-zinc-100">
+                                <div>
+                                  {i + 1}. {v.word}{' '}
+                                  <span className="text-[11px] font-normal text-zinc-500">
+                                    ({v.partOfSpeech})
+                                  </span>
+                                </div>
+                                {profile.bengaliHints && v.bengaliMeaning && (
+                                  <div className="text-[11px] font-normal text-amber-700 dark:text-amber-400">
+                                    {v.bengaliMeaning}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2 px-3 align-top text-zinc-700 dark:text-zinc-300">
+                                {v.definition}
+                              </td>
+                              <td className="py-2 px-3 align-top italic text-zinc-600 dark:text-zinc-400">
+                                {v.example}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
+
+                  {/* Grammar Table */}
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                      Grammar ({inspectedFileModal.grammar.length})
+                    </h4>
+                    <div className="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
+                      <table
+                        data-testid="json-modal-grammar-table"
+                        className="w-full text-left border-collapse"
+                      >
+                        <thead>
+                          <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/70 text-[11px] font-bold text-zinc-600 dark:text-zinc-300">
+                            <th className="py-2 px-3 w-1/4">Grammar Rule</th>
+                            <th className="py-2 px-3 w-1/3">Rule / Structure</th>
+                            <th className="py-2 px-3">Example</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
+                          {inspectedFileModal.grammar.map((g, i) => (
+                            <tr
+                              key={`${g.ruleTitle}-${i}`}
+                              className="hover:bg-zinc-50/60 dark:hover:bg-zinc-900/40"
+                            >
+                              <td className="py-2 px-3 align-top font-semibold text-zinc-900 dark:text-zinc-100">
+                                R{i + 1}. {g.ruleTitle}
+                              </td>
+                              <td className="py-2 px-3 align-top text-zinc-700 dark:text-zinc-300">
+                                {g.explanation}
+                              </td>
+                              <td className="py-2 px-3 align-top italic text-zinc-600 dark:text-zinc-400">
+                                {g.example}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* POPUP WINDOW 2: Export / Delete JSON Files Selection Modal (List + Select All Checkbox) */}
+      {selectionMode !== 'none' && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="calendar-selection-action-bar"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+        >
+          <div
+            data-testid="calendar-selection-modal"
+            className="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111317] shadow-2xl overflow-hidden flex flex-col"
+          >
+            {/* Modal Header */}
+            <div className="px-5 py-3.5 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {selectionMode === 'delete' ? (
+                  <Trash2 className="w-4 h-4 text-red-500" />
+                ) : (
+                  <Download className="w-4 h-4 text-emerald-500" />
+                )}
+                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                  {selectionMode === 'delete'
+                    ? 'Delete JSON Files (Move to Trash)'
+                    : 'Export JSON Files Folder'}
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectionMode('none');
+                  setSelectedJsonDates(new Set());
+                }}
+                className="p-1 rounded-lg text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer"
+                aria-label="Close selection popup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Select All Checkbox Bar */}
+            <div
+              className={`px-5 py-2.5 border-b flex items-center justify-between text-xs ${
+                selectionMode === 'delete'
+                  ? 'border-red-500/20 bg-red-500/10'
+                  : 'border-emerald-500/20 bg-emerald-500/10'
+              }`}
+            >
+              <label className="flex items-center gap-2 font-bold text-zinc-900 dark:text-zinc-100 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  data-testid="calendar-select-all-checkbox"
+                  checked={isAllSelected}
+                  onChange={handleToggleSelectAll}
+                  className="rounded border-zinc-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                />
+                <span>All ({allTargetDateKeys.length} JSON files)</span>
+              </label>
+              <span className="font-mono-tabular text-zinc-600 dark:text-zinc-300">
+                {selectedJsonDates.size}/{allTargetDateKeys.length} selected
+              </span>
+            </div>
+
+            {/* Scrollable JSON Files Checklist */}
+            <div
+              data-testid="calendar-popup-file-list"
+              className="max-h-72 overflow-y-auto divide-y divide-zinc-200/70 dark:divide-zinc-800/70 p-2"
+            >
+              {effectiveHistoryFiles.map((file) => {
+                const isChecked = selectedJsonDates.has(file.dateKey);
+                return (
+                  <label
+                    key={file.dateKey}
+                    className={`flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-xs cursor-pointer select-none transition ${
+                      isChecked
+                        ? selectionMode === 'delete'
+                          ? 'bg-red-500/10 text-zinc-900 dark:text-zinc-100'
+                          : 'bg-emerald-500/10 text-zinc-900 dark:text-zinc-100'
+                        : 'hover:bg-zinc-100 dark:hover:bg-zinc-900/60 text-zinc-700 dark:text-zinc-300'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        data-testid={`select-json-file-${file.dateKey}`}
+                        checked={isChecked}
+                        onChange={() => toggleSelectJsonDate(file.dateKey)}
+                        className={`rounded border-zinc-300 cursor-pointer ${
+                          selectionMode === 'delete'
+                            ? 'text-red-600 focus:ring-red-500'
+                            : 'text-emerald-600 focus:ring-emerald-500'
+                        }`}
+                      />
+                      <FileJson className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                      <div>
+                        <div className="font-mono-tabular font-bold text-zinc-900 dark:text-zinc-100">
+                          {file.fileName}
+                        </div>
+                        <div className="text-[11px] font-mono-tabular text-zinc-500">
+                          Generated: {file.generatedDate || file.dateKey}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right font-mono-tabular text-[11px] text-zinc-500">
+                      <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                        {file.cefrLevel} · {file.activeVocabCount}V · {file.activeGrammarCount}G
+                      </div>
+                      <div>{file.sizeKb} KB</div>
+                    </div>
+                  </label>
                 );
               })}
             </div>
-          </div>
-        )}
 
-        {/* Option Arrow to View More in Vertical Scroll & Open JSON Search */}
-        <div className="flex justify-center pt-1">
-          <button
-            type="button"
-            data-testid="json-section-more-btn"
-            aria-label={
-              jsonMoreExpanded ? 'Collapse to 2 rows' : 'Expand more JSON files to scroll'
-            }
-            title={
-              jsonMoreExpanded
-                ? 'Collapse to 2 rows'
-                : 'View more JSON files (vertical scroll & search)'
-            }
-            onClick={() => setJsonMoreExpanded((prev) => !prev)}
-            className="px-4 py-1.5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-xs font-semibold text-zinc-800 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5 cursor-pointer"
-          >
-            {jsonMoreExpanded ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
-          </button>
-        </div>
-
-        {inspectedFileJson && (
-          <div
-            data-testid="inspected-history-file-modal"
-            className="rounded-xl border border-emerald-500/30 bg-zinc-50 dark:bg-[#0B0C0E] p-3.5 space-y-2"
-          >
-            <div className="flex items-center justify-between text-xs font-mono-tabular">
-              <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                /previously_generated_data/{inspectedFileJson.dateKey}.json
-              </span>
+            {/* Modal Footer */}
+            <div className="px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-end gap-2 text-xs">
               <button
                 type="button"
-                onClick={() => setInspectedFileJson(null)}
-                className="text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline cursor-pointer"
+                data-testid="calendar-cancel-selection-btn"
+                onClick={() => {
+                  setSelectionMode('none');
+                  setSelectedJsonDates(new Set());
+                }}
+                className="px-3 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
               >
-                Close
+                Cancel
               </button>
+
+              {selectionMode === 'export' ? (
+                <button
+                  type="button"
+                  data-testid="export-selected-json-btn"
+                  disabled={isExportingFolder || selectedJsonDates.size === 0}
+                  onClick={() =>
+                    handleExportFolderBundle(
+                      Array.from(selectedJsonDates),
+                      isAllSelected ? 'all' : 'selected'
+                    )
+                  }
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-500 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <FolderArchive className="w-3.5 h-3.5" />
+                  <span>
+                    {isExportingFolder
+                      ? 'Exporting...'
+                      : `Export Folder (${selectedJsonDates.size})`}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="calendar-confirm-delete-btn"
+                  disabled={isDeletingBatch || selectedJsonDates.size === 0}
+                  onClick={handleConfirmBatchDelete}
+                  className="px-3.5 py-1.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-500 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>
+                    {isDeletingBatch
+                      ? 'Deleting...'
+                      : `Move to Trash (${selectedJsonDates.size})`}
+                  </span>
+                </button>
+              )}
             </div>
-            <pre className="max-h-64 overflow-y-auto text-[11px] font-mono-tabular text-zinc-800 dark:text-zinc-200 leading-relaxed whitespace-pre-wrap">
-              {inspectedFileJson.content}
-            </pre>
           </div>
-        )}
-      </section>
+        </div>
+      )}
     </div>
   );
 }
